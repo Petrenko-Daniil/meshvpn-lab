@@ -1,0 +1,21 @@
+# drop run 2, t0=07:21:33.978 heal=07:21:43.982
+  +0.400s transition   A  conn=0    healthy -> suspect: socket 2: 2 segments unacked, no ACK for 597ms (rtt 155µs, retrans 1)
+  +1.400s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1s
+  +1.400s transition   A  conn=0    suspect -> failed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+  +1.500s close-path   A  conn=0    2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+  +1.553s dial         B  conn=7    tcp 127.0.0.1:42233 in 2ms inbound=in domain=""
+  +1.553s dial         B  conn=8    tcp 127.0.0.1:42233 in 2ms inbound=in domain=""
+  +2.501s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1.001s
+  +3.601s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1.001s
+  +4.701s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1s
+  +5.800s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1.001s
+  +6.901s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1s
+  +8.001s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1.001s
+  +9.101s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1.001s
+ +10.200s probe        A  conn=0    probe connect (limit 1s): dial: context deadline exceeded, 0 bytes in 1s
+ +10.203s probe        A  conn=0    ok, 131072 bytes in 3ms
+ +10.203s transition   A  conn=0    failed -> recovering: probe succeeded
+ +11.303s probe        A  conn=0    ok, 131072 bytes in 3ms
+ +12.402s probe        A  conn=0    ok, 131072 bytes in 2ms
+meter: 07:21:35.478 download #1 ended: unexpected EOF
+meter: 07:21:35.478 interactive #1 ended: unexpected EOF

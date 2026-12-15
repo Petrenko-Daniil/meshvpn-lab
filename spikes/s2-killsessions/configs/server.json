@@ -1,0 +1,24 @@
+{
+  "log": {"loglevel": "warning", "access": "", "error": "", "dnsLog": false},
+  "api": {"tag": "api", "listen": "127.0.0.1:18085", "services": ["HandlerService", "StatsService"]},
+  "inbounds": [
+    {
+      "tag": "vless-tcp", "listen": "192.0.2.1", "port": 18001, "protocol": "vless",
+      "settings": {"decryption": "none",
+        "clients": [{"id": "00000000-0000-4000-8000-000000000001", "email": "u_tcp"}]},
+      "streamSettings": {"network": "tcp", "security": "none"}
+    },
+    {
+      "tag": "vless-reality", "listen": "192.0.2.1", "port": 18002, "protocol": "vless",
+      "settings": {"decryption": "none",
+        "clients": [{"id": "00000000-0000-4000-8000-000000000002", "email": "u_reality", "flow": "xtls-rprx-vision"}]},
+      "streamSettings": {"network": "tcp", "security": "reality",
+        "realitySettings": {"target": "www.cloudflare.com:443", "serverNames": ["www.cloudflare.com"],
+          "privateKey": "__PRIVATE_KEY__", "shortIds": [""]}}
+    }
+  ],
+  "outbounds": [
+    {"tag": "direct", "protocol": "freedom",
+     "settings": {"finalRules": [{"action": "allow", "ip": ["127.0.0.1/32"], "port": "18080"}]}}
+  ]
+}

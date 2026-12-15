@@ -1,0 +1,37 @@
+# Declarative e2e fixture. Copy to .private/e2e/servers.yaml and fill in
+# real values there; this file must keep placeholders only (documentation
+# ranges, example.com names).
+#
+# Format: a small YAML subset parsed by fixture/fixture.py — maps, one list of
+# maps under `servers:`, scalar values, `#` comments. No anchors, no flow style.
+servers:
+  - name: server-a              # label used in reports and in .private/e2e/<name>/
+    ssh_host: server-a          # Host entry in the project ssh_config
+    public_addr: 192.0.2.10     # address clients dial (IPv4 literal or hostname)
+    # REALITY camouflage: a third-party TLS 1.3 + h2 site reachable from the server.
+    reality_target: www.example.com:443
+    reality_sni: www.example.com
+    hy2_sni: hy2.example.test   # name in the self-signed Hysteria2 certificate
+    port_reality_vision: 18443  # VLESS + REALITY + Vision (TCP)
+    port_xhttp: 18444           # VLESS + XHTTP (mode auto: stream-up, packet-up) + REALITY (TCP)
+    port_hysteria2: 18445       # Hysteria2 (UDP), sing-box server
+    port_sink: 18480            # HTTP sink on 127.0.0.1 (test payloads)
+    cpu_quota: 50%              # systemd CPUQuota per unit
+    memory_max: 256M            # systemd MemoryMax per unit
+    # optional: extra names for REALITY serverNames and the Hysteria2 cert
+    # extra_server_names: a.example.org,b.example.org
+    # optional: none (default) or ufw: open the public fixture ports with
+    # additive ufw rules (comment meshvpn-e2e); `down` removes exactly those
+    # firewall: ufw
+  - name: test2
+    ssh_host: test2
+    public_addr: 198.51.100.20
+    reality_target: www.example.com:443
+    reality_sni: www.example.com
+    hy2_sni: hy2.example.test
+    port_reality_vision: 18443
+    port_xhttp: 18444
+    port_hysteria2: 18445
+    port_sink: 18480
+    cpu_quota: 50%
+    memory_max: 256M

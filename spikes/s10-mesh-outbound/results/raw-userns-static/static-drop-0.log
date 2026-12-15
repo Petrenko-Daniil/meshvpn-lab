@@ -1,0 +1,120 @@
+# drop run 0, t0=07:25:18.255 heal=07:25:28.259
+  -0.197s dial         A  conn=34   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+  +0.002s dial         A  conn=36   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+  +2.201s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +2.401s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +2.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +2.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +3.001s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +3.202s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +3.401s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +3.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +3.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +4.001s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +4.202s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +4.402s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +4.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +4.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +5.001s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +5.201s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +5.401s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +5.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +5.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +6.001s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +6.201s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +6.401s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +6.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +6.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +7.001s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +7.201s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +7.402s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +7.602s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +7.802s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +8.002s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +8.202s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +8.402s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +8.600s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +8.800s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +9.000s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +9.200s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +9.401s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+  +9.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+  +9.802s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+ +10.002s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+ +10.052s dial         A  conn=38   tcp 127.0.0.1:33969 in 1.052s inbound=in domain=""
+ +10.053s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+ +10.055s dial-fail    A  conn=0    dial: context deadline exceeded after 2.001s
+ +10.105s dial         A  conn=40   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.107s dial         A  conn=42   tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +10.201s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+ +10.202s dial         A  conn=44   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.244s dial         A  conn=46   tcp 127.0.0.1:33969 in 1.044s inbound=in domain=""
+ +10.400s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+ +10.402s dial         A  conn=48   tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +10.436s dial         A  conn=50   tcp 127.0.0.1:33969 in 1.036s inbound=in domain=""
+ +10.601s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+ +10.602s dial         A  conn=52   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.628s dial         A  conn=54   tcp 127.0.0.1:33969 in 1.028s inbound=in domain=""
+ +10.801s dial-fail    A  conn=0    dial: context deadline exceeded after 2s
+ +10.803s dial         A  conn=56   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.820s dial         A  conn=58   tcp 127.0.0.1:33969 in 1.019s inbound=in domain=""
+ +11.002s dial         A  conn=60   tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +11.012s dial         A  conn=62   tcp 127.0.0.1:33969 in 1.012s inbound=in domain=""
+ +11.202s dial         A  conn=64   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.401s dial         A  conn=66   tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +11.602s dial         A  conn=68   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.801s dial         A  conn=70   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.002s dial         A  conn=72   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.202s dial         A  conn=74   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.402s dial         A  conn=76   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.602s dial         A  conn=78   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.802s dial         A  conn=80   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +13.003s dial         A  conn=82   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+meter: 07:25:26.257 interactive #1 ended: read tcp 127.0.0.1:39882->127.0.0.1:34335: i/o timeout
+meter: 07:25:26.258 download #1 ended: read tcp 127.0.0.1:39894->127.0.0.1:34335: i/o timeout
+meter: 07:25:28.308 interactive #2 ended: socks reply: EOF
+meter: 07:25:28.310 download #2 ended: socks reply: EOF
+short fail: +0.201s..+2.201s socks reply: EOF
+short fail: +0.401s..+2.401s socks reply: EOF
+short fail: +0.600s..+2.601s socks reply: EOF
+short fail: +0.801s..+2.801s socks reply: EOF
+short fail: +1.001s..+3.001s socks reply: EOF
+short fail: +1.201s..+3.202s socks reply: EOF
+short fail: +1.400s..+3.401s socks reply: EOF
+short fail: +1.600s..+3.601s socks reply: EOF
+short fail: +1.801s..+3.801s socks reply: EOF
+short fail: +2.001s..+4.001s socks reply: EOF
+short fail: +2.201s..+4.202s socks reply: EOF
+short fail: +2.401s..+4.402s socks reply: EOF
+short fail: +2.600s..+4.601s socks reply: EOF
+short fail: +2.800s..+4.801s socks reply: EOF
+short fail: +3.000s..+5.001s socks reply: EOF
+short fail: +3.200s..+5.201s socks reply: EOF
+short fail: +3.401s..+5.401s socks reply: EOF
+short fail: +3.600s..+5.601s socks reply: EOF
+short fail: +3.800s..+5.801s socks reply: EOF
+short fail: +4.000s..+6.001s socks reply: EOF
+short fail: +4.200s..+6.201s socks reply: EOF
+short fail: +4.400s..+6.401s socks reply: EOF
+short fail: +4.601s..+6.601s socks reply: EOF
+short fail: +4.801s..+6.801s socks reply: EOF
+short fail: +5.001s..+7.001s socks reply: EOF
+short fail: +5.201s..+7.201s socks reply: EOF
+short fail: +5.401s..+7.402s socks reply: EOF
+short fail: +5.601s..+7.602s socks reply: EOF
+short fail: +5.801s..+7.802s socks reply: EOF
+short fail: +6.001s..+8.002s socks reply: EOF
+short fail: +6.201s..+8.202s socks reply: EOF
+short fail: +6.401s..+8.402s socks reply: EOF
+short fail: +6.600s..+8.601s socks reply: EOF
+short fail: +6.800s..+8.800s socks reply: EOF
+short fail: +7.000s..+9.000s socks reply: EOF
+short fail: +7.200s..+9.200s socks reply: EOF
+short fail: +7.400s..+9.401s socks reply: EOF
+short fail: +7.601s..+9.601s socks reply: EOF
+short fail: +7.801s..+9.802s socks reply: EOF
+short fail: +8.001s..+10.002s socks reply: EOF
+short fail: +8.200s..+10.201s socks reply: EOF
+short fail: +8.400s..+10.401s socks reply: EOF
+short fail: +8.600s..+10.601s socks reply: EOF
+short fail: +8.800s..+10.801s socks reply: EOF

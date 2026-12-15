@@ -1,0 +1,92 @@
+# reset run 2, t0=07:28:01.316 heal=07:28:11.317
+  -0.074s dial         A  conn=33   tcp 127.0.0.1:35505 in 249ms inbound=in domain=""
+  +0.000s dial-fail    A  conn=0    read tcp 127.0.0.1:53482->127.0.0.1:38851: read: connection reset by peer after 140ms
+  +0.000s hedge        B  conn=0    after A: read tcp 127.0.0.1:53482->127.0.0.1:38851: read: connection reset by peer
+  +0.000s transition   A  conn=0    healthy -> suspect: dial failed: read tcp 127.0.0.1:53482->127.0.0.1:38851: read: connection reset by peer
+  +0.166s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53498->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 65ms
+  +0.166s transition   A  conn=0    suspect -> failed: confirming probe failed: probe connect (limit 1.5s): write tcp 127.0.0.1:53498->127.0.0.1:38851: write: connection reset by peer
+  +0.201s close-path   A  conn=0    0 conns closed: confirming probe failed: probe connect (limit 1.5s): write tcp 127.0.0.1:53498->127.0.0.1:38851: write: connection reset by peer
+  +0.286s dial         B  conn=39   tcp 127.0.0.1:35505 in 286ms inbound=in domain=""
+  +0.344s dial         B  conn=41   tcp 127.0.0.1:35505 in 298ms inbound=in domain=""
+  +0.467s dial         B  conn=42   tcp 127.0.0.1:35505 in 302ms inbound=in domain=""
+  +0.467s dial         B  conn=43   tcp 127.0.0.1:35505 in 302ms inbound=in domain=""
+  +0.529s dial         B  conn=45   tcp 127.0.0.1:35505 in 244ms inbound=in domain=""
+  +0.648s dial         B  conn=46   tcp 127.0.0.1:35505 in 181ms inbound=in domain=""
+  +0.887s dial         B  conn=48   tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +1.127s dial         B  conn=51   tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +1.250s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53514->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 50ms
+  +1.250s dial         B  conn=53   tcp 127.0.0.1:35505 in 185ms inbound=in domain=""
+  +1.489s dial         B  conn=55   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +1.732s dial         B  conn=58   tcp 127.0.0.1:35505 in 244ms inbound=in domain=""
+  +1.851s dial         B  conn=59   tcp 127.0.0.1:35505 in 178ms inbound=in domain=""
+  +2.088s dial         B  conn=61   tcp 127.0.0.1:35505 in 238ms inbound=in domain=""
+  +2.267s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53526->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 67ms
+  +2.327s dial         B  conn=65   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +2.443s dial         B  conn=66   tcp 127.0.0.1:35505 in 177ms inbound=in domain=""
+  +2.687s dial         B  conn=68   tcp 127.0.0.1:35505 in 245ms inbound=in domain=""
+  +2.920s dial         B  conn=71   tcp 127.0.0.1:35505 in 234ms inbound=in domain=""
+  +3.095s dial         B  conn=72   tcp 127.0.0.1:35505 in 234ms inbound=in domain=""
+  +3.278s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53540->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 78ms
+  +3.337s dial         B  conn=76   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +3.458s dial         B  conn=77   tcp 127.0.0.1:35505 in 180ms inbound=in domain=""
+  +3.698s dial         B  conn=79   tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +3.936s dial         B  conn=82   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +4.052s dial         B  conn=83   tcp 127.0.0.1:35505 in 175ms inbound=in domain=""
+  +4.287s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53550->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 86ms
+  +4.287s dial         B  conn=86   tcp 127.0.0.1:35505 in 236ms inbound=in domain=""
+  +4.529s dial         B  conn=89   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +4.654s dial         B  conn=90   tcp 127.0.0.1:35505 in 185ms inbound=in domain=""
+  +4.896s dial         B  conn=92   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +5.140s dial         B  conn=95   tcp 127.0.0.1:35505 in 245ms inbound=in domain=""
+  +5.263s dial         B  conn=96   tcp 127.0.0.1:35505 in 185ms inbound=in domain=""
+  +5.386s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53560->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 86ms
+  +5.510s dial         B  conn=100  tcp 127.0.0.1:35505 in 248ms inbound=in domain=""
+  +5.689s dial         B  conn=101  tcp 127.0.0.1:35505 in 242ms inbound=in domain=""
+  +5.921s dial         B  conn=104  tcp 127.0.0.1:35505 in 233ms inbound=in domain=""
+  +6.042s dial         B  conn=105  tcp 127.0.0.1:35505 in 179ms inbound=in domain=""
+  +6.289s dial         B  conn=107  tcp 127.0.0.1:35505 in 248ms inbound=in domain=""
+  +6.352s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53574->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 51ms
+  +6.528s dial         B  conn=111  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +6.647s dial         B  conn=112  tcp 127.0.0.1:35505 in 177ms inbound=in domain=""
+  +6.882s dial         B  conn=114  tcp 127.0.0.1:35505 in 236ms inbound=in domain=""
+  +7.059s dial         B  conn=116  tcp 127.0.0.1:35505 in 177ms inbound=in domain=""
+  +7.245s dial         B  conn=118  tcp 127.0.0.1:35505 in 187ms inbound=in domain=""
+  +7.486s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53578->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 86ms
+  +7.546s dial         B  conn=122  tcp 127.0.0.1:35505 in 302ms inbound=in domain=""
+  +7.721s dial         B  conn=124  tcp 127.0.0.1:35505 in 235ms inbound=in domain=""
+  +7.897s dial         B  conn=125  tcp 127.0.0.1:35505 in 235ms inbound=in domain=""
+  +8.131s dial         B  conn=128  tcp 127.0.0.1:35505 in 235ms inbound=in domain=""
+  +8.251s dial         B  conn=129  tcp 127.0.0.1:35505 in 180ms inbound=in domain=""
+  +8.488s dial         B  conn=131  tcp 127.0.0.1:35505 in 237ms inbound=in domain=""
+  +8.546s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:53584->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 46ms
+  +8.727s dial         B  conn=135  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +8.849s dial         B  conn=136  tcp 127.0.0.1:35505 in 183ms inbound=in domain=""
+  +9.089s dial         B  conn=138  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +9.344s dial         B  conn=141  tcp 127.0.0.1:35505 in 255ms inbound=in domain=""
+  +9.521s dial         B  conn=143  tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +9.638s probe        A  conn=0    probe connect (limit 1.5s): write tcp 127.0.0.1:37076->127.0.0.1:38851: write: connection reset by peer, 0 bytes in 39ms
+  +9.639s dial         B  conn=145  tcp 127.0.0.1:35505 in 177ms inbound=in domain=""
+  +9.890s dial         B  conn=147  tcp 127.0.0.1:35505 in 252ms inbound=in domain=""
+ +10.207s dial         B  conn=150  tcp 127.0.0.1:35505 in 312ms inbound=in domain=""
+ +10.339s dial         B  conn=152  tcp 127.0.0.1:35505 in 256ms inbound=in domain=""
+ +10.460s dial         B  conn=153  tcp 127.0.0.1:35505 in 190ms inbound=in domain=""
+ +10.658s dial         B  conn=156  tcp 127.0.0.1:35505 in 199ms inbound=in domain=""
+ +10.851s probe        A  conn=0    ok, 131072 bytes in 251ms
+ +10.852s dial         B  conn=158  tcp 127.0.0.1:35505 in 195ms inbound=in domain=""
+ +10.851s transition   A  conn=0    failed -> recovering: probe succeeded
+ +11.090s dial         B  conn=160  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+ +11.333s dial         B  conn=163  tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+ +11.459s dial         B  conn=164  tcp 127.0.0.1:35505 in 187ms inbound=in domain=""
+ +11.699s dial         B  conn=166  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+ +11.951s probe        A  conn=0    ok, 131072 bytes in 351ms
+ +11.951s dial         B  conn=170  tcp 127.0.0.1:35505 in 250ms inbound=in domain=""
+ +12.132s dial         B  conn=172  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+ +12.252s dial         B  conn=173  tcp 127.0.0.1:35505 in 180ms inbound=in domain=""
+ +12.498s dial         B  conn=175  tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+ +12.796s dial         B  conn=179  tcp 127.0.0.1:35505 in 299ms inbound=in domain=""
+ +12.916s dial         B  conn=181  tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+ +12.975s probe        A  conn=0    ok, 131072 bytes in 275ms
+ +13.095s dial         B  conn=182  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+ +13.290s dial         B  conn=184  tcp 127.0.0.1:35505 in 196ms inbound=in domain=""
+meter: 07:28:01.316 interactive #1 ended: unexpected EOF
+meter: 07:28:01.316 download #1 ended: unexpected EOF

@@ -1,0 +1,3 @@
+# engine binaries are built into $S6_CACHE (default <repo>/.cache/s6)
+/bin/
+*.log

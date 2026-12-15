@@ -1,0 +1,903 @@
+# reset run 0, t0=07:24:46.243 heal=07:24:56.245
+  -0.198s dial         A  conn=34   tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+  +0.001s dial-fail    A  conn=0    write tcp 127.0.0.1:33926->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.052s dial-fail    A  conn=0    write tcp 127.0.0.1:33942->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.052s dial-fail    A  conn=0    write tcp 127.0.0.1:33928->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.103s dial-fail    A  conn=0    write tcp 127.0.0.1:33964->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.103s dial-fail    A  conn=0    write tcp 127.0.0.1:33950->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.154s dial-fail    A  conn=0    write tcp 127.0.0.1:33980->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.154s dial-fail    A  conn=0    write tcp 127.0.0.1:33984->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.200s dial-fail    A  conn=0    write tcp 127.0.0.1:34000->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.205s dial-fail    A  conn=0    write tcp 127.0.0.1:34008->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.205s dial-fail    A  conn=0    write tcp 127.0.0.1:34020->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.256s dial-fail    A  conn=0    write tcp 127.0.0.1:34028->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.256s dial-fail    A  conn=0    write tcp 127.0.0.1:34026->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.307s dial-fail    A  conn=0    write tcp 127.0.0.1:34040->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.307s dial-fail    A  conn=0    write tcp 127.0.0.1:34044->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.358s dial-fail    A  conn=0    write tcp 127.0.0.1:34052->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.358s dial-fail    A  conn=0    write tcp 127.0.0.1:34054->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.401s dial-fail    A  conn=0    write tcp 127.0.0.1:34070->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.410s dial-fail    A  conn=0    write tcp 127.0.0.1:34080->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.410s dial-fail    A  conn=0    write tcp 127.0.0.1:34084->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.461s dial-fail    A  conn=0    write tcp 127.0.0.1:34086->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.461s dial-fail    A  conn=0    write tcp 127.0.0.1:34088->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.512s dial-fail    A  conn=0    write tcp 127.0.0.1:34100->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.512s dial-fail    A  conn=0    write tcp 127.0.0.1:34098->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.562s dial-fail    A  conn=0    write tcp 127.0.0.1:34116->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.562s dial-fail    A  conn=0    write tcp 127.0.0.1:34120->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.600s dial-fail    A  conn=0    write tcp 127.0.0.1:34128->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.614s dial-fail    A  conn=0    write tcp 127.0.0.1:34138->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.614s dial-fail    A  conn=0    write tcp 127.0.0.1:34142->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.665s dial-fail    A  conn=0    write tcp 127.0.0.1:34164->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.665s dial-fail    A  conn=0    write tcp 127.0.0.1:34150->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.716s dial-fail    A  conn=0    write tcp 127.0.0.1:34180->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.716s dial-fail    A  conn=0    write tcp 127.0.0.1:34182->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.767s dial-fail    A  conn=0    write tcp 127.0.0.1:34190->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.767s dial-fail    A  conn=0    write tcp 127.0.0.1:34192->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.801s dial-fail    A  conn=0    write tcp 127.0.0.1:34196->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.819s dial-fail    A  conn=0    write tcp 127.0.0.1:34206->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.819s dial-fail    A  conn=0    write tcp 127.0.0.1:34212->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.870s dial-fail    A  conn=0    write tcp 127.0.0.1:34216->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.870s dial-fail    A  conn=0    write tcp 127.0.0.1:34214->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.921s dial-fail    A  conn=0    write tcp 127.0.0.1:34232->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.921s dial-fail    A  conn=0    write tcp 127.0.0.1:34230->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +0.972s dial-fail    A  conn=0    write tcp 127.0.0.1:34256->127.0.0.1:35327: write: connection reset by peer after 0s
+  +0.972s dial-fail    A  conn=0    write tcp 127.0.0.1:34266->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.001s dial-fail    A  conn=0    write tcp 127.0.0.1:34274->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.024s dial-fail    A  conn=0    write tcp 127.0.0.1:34284->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.024s dial-fail    A  conn=0    write tcp 127.0.0.1:34290->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.075s dial-fail    A  conn=0    write tcp 127.0.0.1:34298->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.075s dial-fail    A  conn=0    write tcp 127.0.0.1:34304->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.125s dial-fail    A  conn=0    write tcp 127.0.0.1:34314->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.126s dial-fail    A  conn=0    write tcp 127.0.0.1:34328->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.176s dial-fail    A  conn=0    write tcp 127.0.0.1:34334->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.177s dial-fail    A  conn=0    write tcp 127.0.0.1:34336->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.200s dial-fail    A  conn=0    write tcp 127.0.0.1:34338->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.228s dial-fail    A  conn=0    write tcp 127.0.0.1:34352->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.228s dial-fail    A  conn=0    write tcp 127.0.0.1:34360->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.279s dial-fail    A  conn=0    write tcp 127.0.0.1:34372->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.279s dial-fail    A  conn=0    write tcp 127.0.0.1:34378->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.330s dial-fail    A  conn=0    write tcp 127.0.0.1:34392->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.330s dial-fail    A  conn=0    write tcp 127.0.0.1:34404->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.381s dial-fail    A  conn=0    write tcp 127.0.0.1:34416->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.381s dial-fail    A  conn=0    write tcp 127.0.0.1:34414->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.400s dial-fail    A  conn=0    write tcp 127.0.0.1:34438->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.432s dial-fail    A  conn=0    write tcp 127.0.0.1:34448->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.432s dial-fail    A  conn=0    write tcp 127.0.0.1:34460->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.483s dial-fail    A  conn=0    write tcp 127.0.0.1:34470->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.483s dial-fail    A  conn=0    write tcp 127.0.0.1:34472->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.534s dial-fail    A  conn=0    write tcp 127.0.0.1:34496->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.534s dial-fail    A  conn=0    write tcp 127.0.0.1:34480->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.584s dial-fail    A  conn=0    write tcp 127.0.0.1:34502->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.584s dial-fail    A  conn=0    write tcp 127.0.0.1:34500->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.600s dial-fail    A  conn=0    write tcp 127.0.0.1:34516->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.636s dial-fail    A  conn=0    write tcp 127.0.0.1:34526->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.636s dial-fail    A  conn=0    write tcp 127.0.0.1:34540->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.687s dial-fail    A  conn=0    write tcp 127.0.0.1:34558->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.687s dial-fail    A  conn=0    write tcp 127.0.0.1:34550->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.738s dial-fail    A  conn=0    write tcp 127.0.0.1:34560->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.738s dial-fail    A  conn=0    write tcp 127.0.0.1:34576->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.789s dial-fail    A  conn=0    write tcp 127.0.0.1:34592->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.789s dial-fail    A  conn=0    write tcp 127.0.0.1:34598->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.800s dial-fail    A  conn=0    write tcp 127.0.0.1:34600->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.840s dial-fail    A  conn=0    write tcp 127.0.0.1:34612->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.840s dial-fail    A  conn=0    write tcp 127.0.0.1:34626->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.891s dial-fail    A  conn=0    write tcp 127.0.0.1:34638->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.891s dial-fail    A  conn=0    write tcp 127.0.0.1:34630->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.942s dial-fail    A  conn=0    write tcp 127.0.0.1:34654->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.942s dial-fail    A  conn=0    write tcp 127.0.0.1:34652->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +1.993s dial-fail    A  conn=0    write tcp 127.0.0.1:34670->127.0.0.1:35327: write: connection reset by peer after 0s
+  +1.993s dial-fail    A  conn=0    write tcp 127.0.0.1:34680->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.001s dial-fail    A  conn=0    write tcp 127.0.0.1:34696->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.044s dial-fail    A  conn=0    write tcp 127.0.0.1:34716->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.044s dial-fail    A  conn=0    write tcp 127.0.0.1:34712->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.094s dial-fail    A  conn=0    write tcp 127.0.0.1:34728->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.094s dial-fail    A  conn=0    write tcp 127.0.0.1:34732->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.145s dial-fail    A  conn=0    write tcp 127.0.0.1:34736->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.145s dial-fail    A  conn=0    write tcp 127.0.0.1:34748->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.197s dial-fail    A  conn=0    write tcp 127.0.0.1:34776->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.197s dial-fail    A  conn=0    write tcp 127.0.0.1:34764->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.201s dial-fail    A  conn=0    write tcp 127.0.0.1:34788->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.248s dial-fail    A  conn=0    write tcp 127.0.0.1:34802->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.248s dial-fail    A  conn=0    write tcp 127.0.0.1:34804->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.299s dial-fail    A  conn=0    write tcp 127.0.0.1:34818->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.299s dial-fail    A  conn=0    write tcp 127.0.0.1:34816->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.350s dial-fail    A  conn=0    write tcp 127.0.0.1:34832->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.350s dial-fail    A  conn=0    write tcp 127.0.0.1:34844->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.401s dial-fail    A  conn=0    write tcp 127.0.0.1:34858->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.401s dial-fail    A  conn=0    write tcp 127.0.0.1:34870->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.401s dial-fail    A  conn=0    write tcp 127.0.0.1:34868->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.452s dial-fail    A  conn=0    write tcp 127.0.0.1:34872->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.452s dial-fail    A  conn=0    write tcp 127.0.0.1:34876->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.503s dial-fail    A  conn=0    write tcp 127.0.0.1:34898->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.503s dial-fail    A  conn=0    write tcp 127.0.0.1:34882->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.554s dial-fail    A  conn=0    write tcp 127.0.0.1:34912->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.554s dial-fail    A  conn=0    write tcp 127.0.0.1:34902->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.600s dial-fail    A  conn=0    write tcp 127.0.0.1:34926->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.605s dial-fail    A  conn=0    write tcp 127.0.0.1:34936->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.605s dial-fail    A  conn=0    write tcp 127.0.0.1:34938->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.656s dial-fail    A  conn=0    write tcp 127.0.0.1:34958->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.656s dial-fail    A  conn=0    write tcp 127.0.0.1:34946->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.707s dial-fail    A  conn=0    write tcp 127.0.0.1:34964->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.707s dial-fail    A  conn=0    write tcp 127.0.0.1:34960->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.758s dial-fail    A  conn=0    write tcp 127.0.0.1:34988->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.758s dial-fail    A  conn=0    write tcp 127.0.0.1:34978->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.800s dial-fail    A  conn=0    write tcp 127.0.0.1:34990->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.809s dial-fail    A  conn=0    write tcp 127.0.0.1:34998->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.809s dial-fail    A  conn=0    write tcp 127.0.0.1:35006->127.0.0.1:35327: write: connection reset by peer after 0s
+  +2.860s dial-fail    A  conn=0    write tcp 127.0.0.1:35014->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.860s dial-fail    A  conn=0    write tcp 127.0.0.1:35012->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.911s dial-fail    A  conn=0    write tcp 127.0.0.1:35054->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.911s dial-fail    A  conn=0    write tcp 127.0.0.1:35042->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.962s dial-fail    A  conn=0    write tcp 127.0.0.1:35062->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +2.962s dial-fail    A  conn=0    write tcp 127.0.0.1:35056->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.000s dial-fail    A  conn=0    write tcp 127.0.0.1:35070->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.013s dial-fail    A  conn=0    write tcp 127.0.0.1:35074->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.013s dial-fail    A  conn=0    write tcp 127.0.0.1:35084->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.064s dial-fail    A  conn=0    write tcp 127.0.0.1:35098->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.064s dial-fail    A  conn=0    write tcp 127.0.0.1:35100->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.115s dial-fail    A  conn=0    write tcp 127.0.0.1:35120->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.115s dial-fail    A  conn=0    write tcp 127.0.0.1:35118->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.166s dial-fail    A  conn=0    write tcp 127.0.0.1:35130->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.166s dial-fail    A  conn=0    write tcp 127.0.0.1:35126->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.201s dial-fail    A  conn=0    write tcp 127.0.0.1:35138->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.218s dial-fail    A  conn=0    write tcp 127.0.0.1:35156->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.218s dial-fail    A  conn=0    write tcp 127.0.0.1:35144->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.268s dial-fail    A  conn=0    write tcp 127.0.0.1:35166->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.269s dial-fail    A  conn=0    write tcp 127.0.0.1:35170->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.319s dial-fail    A  conn=0    write tcp 127.0.0.1:35186->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.320s dial-fail    A  conn=0    write tcp 127.0.0.1:35174->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.370s dial-fail    A  conn=0    write tcp 127.0.0.1:35202->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.370s dial-fail    A  conn=0    write tcp 127.0.0.1:35210->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.400s dial-fail    A  conn=0    write tcp 127.0.0.1:35216->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.422s dial-fail    A  conn=0    write tcp 127.0.0.1:35224->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.422s dial-fail    A  conn=0    write tcp 127.0.0.1:35234->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.473s dial-fail    A  conn=0    write tcp 127.0.0.1:35238->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.473s dial-fail    A  conn=0    write tcp 127.0.0.1:35240->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.524s dial-fail    A  conn=0    write tcp 127.0.0.1:35246->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.524s dial-fail    A  conn=0    write tcp 127.0.0.1:35244->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.575s dial-fail    A  conn=0    write tcp 127.0.0.1:35252->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.575s dial-fail    A  conn=0    write tcp 127.0.0.1:35260->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.600s dial-fail    A  conn=0    write tcp 127.0.0.1:35272->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.626s dial-fail    A  conn=0    write tcp 127.0.0.1:35300->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.626s dial-fail    A  conn=0    write tcp 127.0.0.1:35284->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.677s dial-fail    A  conn=0    write tcp 127.0.0.1:35304->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.677s dial-fail    A  conn=0    write tcp 127.0.0.1:35302->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.728s dial-fail    A  conn=0    write tcp 127.0.0.1:35338->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.728s dial-fail    A  conn=0    write tcp 127.0.0.1:35324->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.779s dial-fail    A  conn=0    write tcp 127.0.0.1:35346->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.779s dial-fail    A  conn=0    write tcp 127.0.0.1:35342->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.800s dial-fail    A  conn=0    write tcp 127.0.0.1:35358->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.831s dial-fail    A  conn=0    write tcp 127.0.0.1:35376->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.831s dial-fail    A  conn=0    write tcp 127.0.0.1:35364->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.881s dial-fail    A  conn=0    write tcp 127.0.0.1:35386->127.0.0.1:35327: write: connection reset by peer after 0s
+  +3.882s dial-fail    A  conn=0    write tcp 127.0.0.1:35388->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.933s dial-fail    A  conn=0    write tcp 127.0.0.1:35390->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.933s dial-fail    A  conn=0    write tcp 127.0.0.1:35404->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.984s dial-fail    A  conn=0    write tcp 127.0.0.1:35412->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +3.984s dial-fail    A  conn=0    write tcp 127.0.0.1:35426->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.000s dial-fail    A  conn=0    write tcp 127.0.0.1:35442->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.035s dial-fail    A  conn=0    write tcp 127.0.0.1:35454->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.035s dial-fail    A  conn=0    write tcp 127.0.0.1:35470->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.086s dial-fail    A  conn=0    write tcp 127.0.0.1:35472->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.086s dial-fail    A  conn=0    write tcp 127.0.0.1:35474->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.137s dial-fail    A  conn=0    write tcp 127.0.0.1:35490->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.137s dial-fail    A  conn=0    write tcp 127.0.0.1:35486->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.188s dial-fail    A  conn=0    write tcp 127.0.0.1:35496->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.188s dial-fail    A  conn=0    write tcp 127.0.0.1:35500->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.201s dial-fail    A  conn=0    write tcp 127.0.0.1:35508->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.239s dial-fail    A  conn=0    write tcp 127.0.0.1:35512->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.239s dial-fail    A  conn=0    write tcp 127.0.0.1:35514->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.290s dial-fail    A  conn=0    write tcp 127.0.0.1:35538->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.290s dial-fail    A  conn=0    write tcp 127.0.0.1:35536->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.341s dial-fail    A  conn=0    write tcp 127.0.0.1:35542->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.341s dial-fail    A  conn=0    write tcp 127.0.0.1:35550->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.391s dial-fail    A  conn=0    write tcp 127.0.0.1:35572->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.391s dial-fail    A  conn=0    write tcp 127.0.0.1:35560->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.400s dial-fail    A  conn=0    write tcp 127.0.0.1:35576->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.443s dial-fail    A  conn=0    write tcp 127.0.0.1:35582->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.444s dial-fail    A  conn=0    write tcp 127.0.0.1:35584->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.494s dial-fail    A  conn=0    write tcp 127.0.0.1:35602->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.494s dial-fail    A  conn=0    write tcp 127.0.0.1:35596->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.545s dial-fail    A  conn=0    write tcp 127.0.0.1:34726->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.545s dial-fail    A  conn=0    write tcp 127.0.0.1:34738->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.596s dial-fail    A  conn=0    write tcp 127.0.0.1:34748->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.596s dial-fail    A  conn=0    write tcp 127.0.0.1:34756->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.601s dial-fail    A  conn=0    write tcp 127.0.0.1:34772->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.647s dial-fail    A  conn=0    write tcp 127.0.0.1:34796->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.648s dial-fail    A  conn=0    write tcp 127.0.0.1:34784->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.698s dial-fail    A  conn=0    write tcp 127.0.0.1:34806->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.698s dial-fail    A  conn=0    write tcp 127.0.0.1:34804->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.750s dial-fail    A  conn=0    write tcp 127.0.0.1:34814->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.750s dial-fail    A  conn=0    write tcp 127.0.0.1:34830->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.800s dial-fail    A  conn=0    write tcp 127.0.0.1:34840->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.801s dial-fail    A  conn=0    write tcp 127.0.0.1:34860->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.801s dial-fail    A  conn=0    write tcp 127.0.0.1:34848->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.852s dial-fail    A  conn=0    write tcp 127.0.0.1:34886->127.0.0.1:35327: write: connection reset by peer after 0s
+  +4.852s dial-fail    A  conn=0    write tcp 127.0.0.1:34876->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.903s dial-fail    A  conn=0    write tcp 127.0.0.1:34896->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.903s dial-fail    A  conn=0    write tcp 127.0.0.1:34894->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.954s dial-fail    A  conn=0    write tcp 127.0.0.1:34920->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +4.954s dial-fail    A  conn=0    write tcp 127.0.0.1:34934->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.001s dial-fail    A  conn=0    write tcp 127.0.0.1:34948->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.005s dial-fail    A  conn=0    write tcp 127.0.0.1:34962->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.005s dial-fail    A  conn=0    write tcp 127.0.0.1:34970->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.056s dial-fail    A  conn=0    write tcp 127.0.0.1:34972->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.056s dial-fail    A  conn=0    write tcp 127.0.0.1:34984->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.107s dial-fail    A  conn=0    write tcp 127.0.0.1:35014->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.107s dial-fail    A  conn=0    write tcp 127.0.0.1:34998->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.158s dial-fail    A  conn=0    write tcp 127.0.0.1:35028->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.158s dial-fail    A  conn=0    write tcp 127.0.0.1:35024->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.201s dial-fail    A  conn=0    write tcp 127.0.0.1:35044->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.209s dial-fail    A  conn=0    write tcp 127.0.0.1:35054->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.209s dial-fail    A  conn=0    write tcp 127.0.0.1:35046->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.260s dial-fail    A  conn=0    write tcp 127.0.0.1:35068->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.260s dial-fail    A  conn=0    write tcp 127.0.0.1:35060->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.311s dial-fail    A  conn=0    write tcp 127.0.0.1:35082->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.311s dial-fail    A  conn=0    write tcp 127.0.0.1:35096->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.362s dial-fail    A  conn=0    write tcp 127.0.0.1:35102->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.362s dial-fail    A  conn=0    write tcp 127.0.0.1:35108->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.400s dial-fail    A  conn=0    write tcp 127.0.0.1:35116->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.414s dial-fail    A  conn=0    write tcp 127.0.0.1:35130->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.414s dial-fail    A  conn=0    write tcp 127.0.0.1:35138->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.465s dial-fail    A  conn=0    write tcp 127.0.0.1:35142->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.465s dial-fail    A  conn=0    write tcp 127.0.0.1:35152->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.516s dial-fail    A  conn=0    write tcp 127.0.0.1:35154->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.516s dial-fail    A  conn=0    write tcp 127.0.0.1:35164->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.567s dial-fail    A  conn=0    write tcp 127.0.0.1:35168->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.567s dial-fail    A  conn=0    write tcp 127.0.0.1:35170->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.600s dial-fail    A  conn=0    write tcp 127.0.0.1:35174->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.618s dial-fail    A  conn=0    write tcp 127.0.0.1:35190->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.618s dial-fail    A  conn=0    write tcp 127.0.0.1:35206->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.669s dial-fail    A  conn=0    write tcp 127.0.0.1:35218->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.669s dial-fail    A  conn=0    write tcp 127.0.0.1:35232->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.720s dial-fail    A  conn=0    write tcp 127.0.0.1:35238->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.720s dial-fail    A  conn=0    write tcp 127.0.0.1:35242->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.771s dial-fail    A  conn=0    write tcp 127.0.0.1:35250->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.771s dial-fail    A  conn=0    write tcp 127.0.0.1:35252->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.801s dial-fail    A  conn=0    write tcp 127.0.0.1:35262->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.822s dial-fail    A  conn=0    write tcp 127.0.0.1:35284->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.822s dial-fail    A  conn=0    write tcp 127.0.0.1:35268->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.873s dial-fail    A  conn=0    write tcp 127.0.0.1:35288->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.873s dial-fail    A  conn=0    write tcp 127.0.0.1:35294->127.0.0.1:35327: write: connection reset by peer after 0s
+  +5.924s dial-fail    A  conn=0    write tcp 127.0.0.1:35310->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.924s dial-fail    A  conn=0    write tcp 127.0.0.1:35316->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.975s dial-fail    A  conn=0    write tcp 127.0.0.1:35328->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +5.975s dial-fail    A  conn=0    write tcp 127.0.0.1:35342->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.000s dial-fail    A  conn=0    write tcp 127.0.0.1:35352->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.027s dial-fail    A  conn=0    write tcp 127.0.0.1:35366->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.027s dial-fail    A  conn=0    write tcp 127.0.0.1:35374->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.078s dial-fail    A  conn=0    write tcp 127.0.0.1:35394->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.078s dial-fail    A  conn=0    write tcp 127.0.0.1:35388->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.129s dial-fail    A  conn=0    write tcp 127.0.0.1:35410->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.129s dial-fail    A  conn=0    write tcp 127.0.0.1:35404->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.180s dial-fail    A  conn=0    write tcp 127.0.0.1:35432->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.180s dial-fail    A  conn=0    write tcp 127.0.0.1:35422->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.200s dial-fail    A  conn=0    write tcp 127.0.0.1:35434->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.231s dial-fail    A  conn=0    write tcp 127.0.0.1:35448->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.231s dial-fail    A  conn=0    write tcp 127.0.0.1:35462->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.282s dial-fail    A  conn=0    write tcp 127.0.0.1:35474->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.282s dial-fail    A  conn=0    write tcp 127.0.0.1:35486->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.333s dial-fail    A  conn=0    write tcp 127.0.0.1:35494->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.333s dial-fail    A  conn=0    write tcp 127.0.0.1:35510->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.384s dial-fail    A  conn=0    write tcp 127.0.0.1:35516->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.384s dial-fail    A  conn=0    write tcp 127.0.0.1:35514->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.401s dial-fail    A  conn=0    write tcp 127.0.0.1:35534->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.436s dial-fail    A  conn=0    write tcp 127.0.0.1:35548->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.436s dial-fail    A  conn=0    write tcp 127.0.0.1:35538->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.487s dial-fail    A  conn=0    write tcp 127.0.0.1:35554->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.487s dial-fail    A  conn=0    write tcp 127.0.0.1:35552->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.538s dial-fail    A  conn=0    write tcp 127.0.0.1:35574->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.538s dial-fail    A  conn=0    write tcp 127.0.0.1:35582->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.589s dial-fail    A  conn=0    write tcp 127.0.0.1:35592->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.589s dial-fail    A  conn=0    write tcp 127.0.0.1:35598->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.601s dial-fail    A  conn=0    write tcp 127.0.0.1:35608->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.640s dial-fail    A  conn=0    write tcp 127.0.0.1:35620->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.640s dial-fail    A  conn=0    write tcp 127.0.0.1:35630->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.691s dial-fail    A  conn=0    write tcp 127.0.0.1:35636->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.691s dial-fail    A  conn=0    write tcp 127.0.0.1:35638->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.742s dial-fail    A  conn=0    write tcp 127.0.0.1:35652->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.742s dial-fail    A  conn=0    write tcp 127.0.0.1:35658->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.793s dial-fail    A  conn=0    write tcp 127.0.0.1:35674->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.793s dial-fail    A  conn=0    write tcp 127.0.0.1:35662->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.801s dial-fail    A  conn=0    write tcp 127.0.0.1:35676->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.844s dial-fail    A  conn=0    write tcp 127.0.0.1:35690->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.845s dial-fail    A  conn=0    write tcp 127.0.0.1:35700->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.896s dial-fail    A  conn=0    write tcp 127.0.0.1:35710->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.896s dial-fail    A  conn=0    write tcp 127.0.0.1:35712->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.946s dial-fail    A  conn=0    write tcp 127.0.0.1:35720->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.947s dial-fail    A  conn=0    write tcp 127.0.0.1:35732->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +6.997s dial-fail    A  conn=0    write tcp 127.0.0.1:35750->127.0.0.1:35327: write: connection reset by peer after 0s
+  +6.997s dial-fail    A  conn=0    write tcp 127.0.0.1:35744->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.000s dial-fail    A  conn=0    write tcp 127.0.0.1:35766->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.049s dial-fail    A  conn=0    write tcp 127.0.0.1:35782->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.049s dial-fail    A  conn=0    write tcp 127.0.0.1:35772->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.100s dial-fail    A  conn=0    write tcp 127.0.0.1:35786->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.100s dial-fail    A  conn=0    write tcp 127.0.0.1:35784->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.151s dial-fail    A  conn=0    write tcp 127.0.0.1:35802->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.151s dial-fail    A  conn=0    write tcp 127.0.0.1:35800->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.200s dial-fail    A  conn=0    write tcp 127.0.0.1:35814->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.202s dial-fail    A  conn=0    write tcp 127.0.0.1:35828->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.202s dial-fail    A  conn=0    write tcp 127.0.0.1:35822->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.252s dial-fail    A  conn=0    write tcp 127.0.0.1:35836->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.252s dial-fail    A  conn=0    write tcp 127.0.0.1:35848->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.303s dial-fail    A  conn=0    write tcp 127.0.0.1:35858->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.303s dial-fail    A  conn=0    write tcp 127.0.0.1:35860->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.354s dial-fail    A  conn=0    write tcp 127.0.0.1:35872->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.354s dial-fail    A  conn=0    write tcp 127.0.0.1:35880->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.400s dial-fail    A  conn=0    write tcp 127.0.0.1:35890->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.406s dial-fail    A  conn=0    write tcp 127.0.0.1:35900->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.406s dial-fail    A  conn=0    write tcp 127.0.0.1:35912->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.457s dial-fail    A  conn=0    write tcp 127.0.0.1:35914->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.457s dial-fail    A  conn=0    write tcp 127.0.0.1:35920->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.508s dial-fail    A  conn=0    write tcp 127.0.0.1:35934->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.508s dial-fail    A  conn=0    write tcp 127.0.0.1:35936->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.559s dial-fail    A  conn=0    write tcp 127.0.0.1:35948->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.559s dial-fail    A  conn=0    write tcp 127.0.0.1:35956->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.601s dial-fail    A  conn=0    write tcp 127.0.0.1:35972->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.611s dial-fail    A  conn=0    write tcp 127.0.0.1:35984->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.611s dial-fail    A  conn=0    write tcp 127.0.0.1:35992->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.661s dial-fail    A  conn=0    write tcp 127.0.0.1:36008->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.661s dial-fail    A  conn=0    write tcp 127.0.0.1:36010->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.713s dial-fail    A  conn=0    write tcp 127.0.0.1:36038->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.713s dial-fail    A  conn=0    write tcp 127.0.0.1:36026->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.764s dial-fail    A  conn=0    write tcp 127.0.0.1:36052->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.764s dial-fail    A  conn=0    write tcp 127.0.0.1:36062->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.800s dial-fail    A  conn=0    write tcp 127.0.0.1:36078->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.815s dial-fail    A  conn=0    write tcp 127.0.0.1:36086->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.815s dial-fail    A  conn=0    write tcp 127.0.0.1:36100->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.866s dial-fail    A  conn=0    write tcp 127.0.0.1:36112->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.866s dial-fail    A  conn=0    write tcp 127.0.0.1:36128->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.917s dial-fail    A  conn=0    write tcp 127.0.0.1:36132->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.917s dial-fail    A  conn=0    write tcp 127.0.0.1:36138->127.0.0.1:35327: write: connection reset by peer after 0s
+  +7.968s dial-fail    A  conn=0    write tcp 127.0.0.1:36160->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +7.968s dial-fail    A  conn=0    write tcp 127.0.0.1:36152->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.000s dial-fail    A  conn=0    write tcp 127.0.0.1:36168->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.019s dial-fail    A  conn=0    write tcp 127.0.0.1:36190->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.019s dial-fail    A  conn=0    write tcp 127.0.0.1:36176->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.070s dial-fail    A  conn=0    write tcp 127.0.0.1:36196->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.070s dial-fail    A  conn=0    write tcp 127.0.0.1:36212->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.121s dial-fail    A  conn=0    write tcp 127.0.0.1:36226->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.121s dial-fail    A  conn=0    write tcp 127.0.0.1:36240->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.172s dial-fail    A  conn=0    write tcp 127.0.0.1:36250->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.172s dial-fail    A  conn=0    write tcp 127.0.0.1:36248->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.201s dial-fail    A  conn=0    write tcp 127.0.0.1:36252->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.223s dial-fail    A  conn=0    write tcp 127.0.0.1:36260->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.223s dial-fail    A  conn=0    write tcp 127.0.0.1:36264->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.274s dial-fail    A  conn=0    write tcp 127.0.0.1:36268->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.274s dial-fail    A  conn=0    write tcp 127.0.0.1:36280->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.325s dial-fail    A  conn=0    write tcp 127.0.0.1:36300->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.325s dial-fail    A  conn=0    write tcp 127.0.0.1:36288->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.376s dial-fail    A  conn=0    write tcp 127.0.0.1:36304->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.376s dial-fail    A  conn=0    write tcp 127.0.0.1:36302->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.400s dial-fail    A  conn=0    write tcp 127.0.0.1:36322->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.427s dial-fail    A  conn=0    write tcp 127.0.0.1:36338->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.427s dial-fail    A  conn=0    write tcp 127.0.0.1:36340->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.478s dial-fail    A  conn=0    write tcp 127.0.0.1:36352->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.478s dial-fail    A  conn=0    write tcp 127.0.0.1:36360->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.529s dial-fail    A  conn=0    write tcp 127.0.0.1:36380->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.529s dial-fail    A  conn=0    write tcp 127.0.0.1:36376->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.580s dial-fail    A  conn=0    write tcp 127.0.0.1:36394->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.580s dial-fail    A  conn=0    write tcp 127.0.0.1:36396->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.601s dial-fail    A  conn=0    write tcp 127.0.0.1:36402->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.631s dial-fail    A  conn=0    write tcp 127.0.0.1:36418->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.631s dial-fail    A  conn=0    write tcp 127.0.0.1:36428->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.683s dial-fail    A  conn=0    write tcp 127.0.0.1:36432->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.683s dial-fail    A  conn=0    write tcp 127.0.0.1:36440->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.734s dial-fail    A  conn=0    write tcp 127.0.0.1:36446->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.734s dial-fail    A  conn=0    write tcp 127.0.0.1:36448->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.785s dial-fail    A  conn=0    write tcp 127.0.0.1:36458->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.785s dial-fail    A  conn=0    write tcp 127.0.0.1:36470->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.801s dial-fail    A  conn=0    write tcp 127.0.0.1:36486->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.836s dial-fail    A  conn=0    write tcp 127.0.0.1:36488->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.836s dial-fail    A  conn=0    write tcp 127.0.0.1:36498->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.887s dial-fail    A  conn=0    write tcp 127.0.0.1:36514->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.888s dial-fail    A  conn=0    write tcp 127.0.0.1:36506->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.939s dial-fail    A  conn=0    write tcp 127.0.0.1:36530->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.939s dial-fail    A  conn=0    write tcp 127.0.0.1:36540->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +8.990s dial-fail    A  conn=0    write tcp 127.0.0.1:36570->127.0.0.1:35327: write: connection reset by peer after 0s
+  +8.990s dial-fail    A  conn=0    write tcp 127.0.0.1:36554->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.000s dial-fail    A  conn=0    write tcp 127.0.0.1:36586->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.041s dial-fail    A  conn=0    write tcp 127.0.0.1:36610->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.041s dial-fail    A  conn=0    write tcp 127.0.0.1:36598->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.092s dial-fail    A  conn=0    write tcp 127.0.0.1:36640->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.092s dial-fail    A  conn=0    write tcp 127.0.0.1:36626->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.143s dial-fail    A  conn=0    write tcp 127.0.0.1:36644->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.143s dial-fail    A  conn=0    write tcp 127.0.0.1:36642->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.194s dial-fail    A  conn=0    write tcp 127.0.0.1:36672->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.194s dial-fail    A  conn=0    write tcp 127.0.0.1:36688->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.200s dial-fail    A  conn=0    write tcp 127.0.0.1:36702->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.246s dial-fail    A  conn=0    write tcp 127.0.0.1:36708->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.246s dial-fail    A  conn=0    write tcp 127.0.0.1:36718->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.297s dial-fail    A  conn=0    write tcp 127.0.0.1:36722->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.297s dial-fail    A  conn=0    write tcp 127.0.0.1:36734->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.348s dial-fail    A  conn=0    write tcp 127.0.0.1:36752->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.348s dial-fail    A  conn=0    write tcp 127.0.0.1:36750->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.399s dial-fail    A  conn=0    write tcp 127.0.0.1:36760->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.399s dial-fail    A  conn=0    write tcp 127.0.0.1:36774->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.400s dial-fail    A  conn=0    write tcp 127.0.0.1:36788->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.450s dial-fail    A  conn=0    write tcp 127.0.0.1:36804->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.450s dial-fail    A  conn=0    write tcp 127.0.0.1:36816->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.501s dial-fail    A  conn=0    write tcp 127.0.0.1:36820->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.501s dial-fail    A  conn=0    write tcp 127.0.0.1:36830->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.552s dial-fail    A  conn=0    write tcp 127.0.0.1:36840->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.552s dial-fail    A  conn=0    write tcp 127.0.0.1:36832->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.600s dial-fail    A  conn=0    write tcp 127.0.0.1:36854->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.603s dial-fail    A  conn=0    write tcp 127.0.0.1:36862->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.603s dial-fail    A  conn=0    write tcp 127.0.0.1:36870->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.653s dial-fail    A  conn=0    write tcp 127.0.0.1:36876->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.653s dial-fail    A  conn=0    write tcp 127.0.0.1:36878->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.704s dial-fail    A  conn=0    write tcp 127.0.0.1:36898->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.704s dial-fail    A  conn=0    write tcp 127.0.0.1:36896->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.756s dial-fail    A  conn=0    write tcp 127.0.0.1:36924->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.756s dial-fail    A  conn=0    write tcp 127.0.0.1:36922->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.800s dial-fail    A  conn=0    write tcp 127.0.0.1:36940->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.807s dial-fail    A  conn=0    write tcp 127.0.0.1:36948->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.807s dial-fail    A  conn=0    write tcp 127.0.0.1:36954->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.858s dial-fail    A  conn=0    write tcp 127.0.0.1:36968->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.858s dial-fail    A  conn=0    write tcp 127.0.0.1:36970->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.909s dial-fail    A  conn=0    write tcp 127.0.0.1:36976->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.909s dial-fail    A  conn=0    write tcp 127.0.0.1:36974->127.0.0.1:35327: write: connection reset by peer after 0s
+  +9.960s dial-fail    A  conn=0    write tcp 127.0.0.1:36998->127.0.0.1:35327: write: connection reset by peer after 1ms
+  +9.960s dial-fail    A  conn=0    write tcp 127.0.0.1:37002->127.0.0.1:35327: write: connection reset by peer after 1ms
+ +10.000s dial-fail    A  conn=0    write tcp 127.0.0.1:37014->127.0.0.1:35327: write: connection reset by peer after 0s
+ +10.012s dial         A  conn=478  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.012s dial         A  conn=479  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.202s dial         A  conn=481  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +10.402s dial         A  conn=483  tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +10.602s dial         A  conn=485  tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +10.801s dial         A  conn=487  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.002s dial         A  conn=489  tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +11.202s dial         A  conn=491  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.401s dial         A  conn=493  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.602s dial         A  conn=495  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +11.801s dial         A  conn=497  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.002s dial         A  conn=499  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.201s dial         A  conn=501  tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+ +12.402s dial         A  conn=503  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.601s dial         A  conn=505  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +12.802s dial         A  conn=507  tcp 127.0.0.1:33969 in 2ms inbound=in domain=""
+ +13.001s dial         A  conn=509  tcp 127.0.0.1:33969 in 1ms inbound=in domain=""
+meter: 07:24:46.243 interactive #1 ended: unexpected EOF
+meter: 07:24:46.244 download #1 ended: unexpected EOF
+meter: 07:24:46.296 interactive #2 ended: socks reply: EOF
+meter: 07:24:46.296 download #2 ended: socks reply: EOF
+meter: 07:24:46.347 interactive #3 ended: socks reply: EOF
+meter: 07:24:46.347 download #3 ended: socks reply: EOF
+meter: 07:24:46.398 interactive #4 ended: socks reply: EOF
+meter: 07:24:46.398 download #4 ended: socks reply: EOF
+meter: 07:24:46.449 interactive #5 ended: socks reply: EOF
+meter: 07:24:46.449 download #5 ended: socks reply: EOF
+meter: 07:24:46.499 download #6 ended: socks reply: EOF
+meter: 07:24:46.499 interactive #6 ended: socks reply: EOF
+meter: 07:24:46.550 interactive #7 ended: socks reply: EOF
+meter: 07:24:46.550 download #7 ended: socks reply: EOF
+meter: 07:24:46.601 interactive #8 ended: socks reply: EOF
+meter: 07:24:46.601 download #8 ended: socks reply: EOF
+meter: 07:24:46.653 download #9 ended: socks reply: EOF
+meter: 07:24:46.653 interactive #9 ended: socks reply: EOF
+meter: 07:24:46.704 interactive #10 ended: socks reply: EOF
+meter: 07:24:46.704 download #10 ended: socks reply: EOF
+meter: 07:24:46.755 download #11 ended: socks reply: EOF
+meter: 07:24:46.755 interactive #11 ended: socks reply: EOF
+meter: 07:24:46.806 interactive #12 ended: socks reply: EOF
+meter: 07:24:46.806 download #12 ended: socks reply: EOF
+meter: 07:24:46.857 download #13 ended: socks reply: EOF
+meter: 07:24:46.857 interactive #13 ended: socks reply: EOF
+meter: 07:24:46.908 download #14 ended: socks reply: EOF
+meter: 07:24:46.908 interactive #14 ended: socks reply: EOF
+meter: 07:24:46.959 download #15 ended: socks reply: EOF
+meter: 07:24:46.959 interactive #15 ended: socks reply: EOF
+meter: 07:24:47.010 interactive #16 ended: socks reply: EOF
+meter: 07:24:47.010 download #16 ended: socks reply: EOF
+meter: 07:24:47.062 interactive #17 ended: socks reply: EOF
+meter: 07:24:47.062 download #17 ended: socks reply: EOF
+meter: 07:24:47.113 interactive #18 ended: socks reply: EOF
+meter: 07:24:47.113 download #18 ended: socks reply: EOF
+meter: 07:24:47.164 download #19 ended: socks reply: EOF
+meter: 07:24:47.164 interactive #19 ended: socks reply: EOF
+meter: 07:24:47.215 download #20 ended: socks reply: EOF
+meter: 07:24:47.215 interactive #20 ended: socks reply: EOF
+meter: 07:24:47.267 interactive #21 ended: socks reply: EOF
+meter: 07:24:47.267 download #21 ended: socks reply: EOF
+meter: 07:24:47.318 interactive #22 ended: socks reply: EOF
+meter: 07:24:47.318 download #22 ended: socks reply: EOF
+meter: 07:24:47.369 download #23 ended: socks reply: EOF
+meter: 07:24:47.369 interactive #23 ended: socks reply: EOF
+meter: 07:24:47.420 interactive #24 ended: socks reply: EOF
+meter: 07:24:47.420 download #24 ended: socks reply: EOF
+meter: 07:24:47.471 interactive #25 ended: socks reply: EOF
+meter: 07:24:47.471 download #25 ended: socks reply: EOF
+meter: 07:24:47.522 download #26 ended: socks reply: EOF
+meter: 07:24:47.522 interactive #26 ended: socks reply: EOF
+meter: 07:24:47.573 download #27 ended: socks reply: EOF
+meter: 07:24:47.573 interactive #27 ended: socks reply: EOF
+meter: 07:24:47.624 download #28 ended: socks reply: EOF
+meter: 07:24:47.624 interactive #28 ended: socks reply: EOF
+meter: 07:24:47.675 interactive #29 ended: socks reply: EOF
+meter: 07:24:47.675 download #29 ended: socks reply: EOF
+meter: 07:24:47.726 interactive #30 ended: socks reply: EOF
+meter: 07:24:47.726 download #30 ended: socks reply: EOF
+meter: 07:24:47.777 download #31 ended: socks reply: EOF
+meter: 07:24:47.777 interactive #31 ended: socks reply: EOF
+meter: 07:24:47.828 interactive #32 ended: socks reply: EOF
+meter: 07:24:47.828 download #32 ended: socks reply: EOF
+meter: 07:24:47.879 download #33 ended: socks reply: EOF
+meter: 07:24:47.879 interactive #33 ended: socks reply: EOF
+meter: 07:24:47.930 download #34 ended: socks reply: EOF
+meter: 07:24:47.930 interactive #34 ended: socks reply: EOF
+meter: 07:24:47.981 interactive #35 ended: socks reply: EOF
+meter: 07:24:47.981 download #35 ended: socks reply: EOF
+meter: 07:24:48.032 download #36 ended: socks reply: EOF
+meter: 07:24:48.032 interactive #36 ended: socks reply: EOF
+meter: 07:24:48.084 download #37 ended: socks reply: EOF
+meter: 07:24:48.084 interactive #37 ended: socks reply: EOF
+meter: 07:24:48.134 download #38 ended: socks reply: EOF
+meter: 07:24:48.134 interactive #38 ended: socks reply: EOF
+meter: 07:24:48.185 interactive #39 ended: socks reply: EOF
+meter: 07:24:48.185 download #39 ended: socks reply: EOF
+meter: 07:24:48.236 interactive #40 ended: socks reply: EOF
+meter: 07:24:48.236 download #40 ended: socks reply: EOF
+meter: 07:24:48.287 download #41 ended: socks reply: EOF
+meter: 07:24:48.287 interactive #41 ended: socks reply: EOF
+meter: 07:24:48.338 download #42 ended: socks reply: EOF
+meter: 07:24:48.338 interactive #42 ended: socks reply: EOF
+meter: 07:24:48.389 interactive #43 ended: socks reply: EOF
+meter: 07:24:48.389 download #43 ended: socks reply: EOF
+meter: 07:24:48.440 interactive #44 ended: socks reply: EOF
+meter: 07:24:48.440 download #44 ended: socks reply: EOF
+meter: 07:24:48.491 download #45 ended: socks reply: EOF
+meter: 07:24:48.491 interactive #45 ended: socks reply: EOF
+meter: 07:24:48.542 download #46 ended: socks reply: EOF
+meter: 07:24:48.542 interactive #46 ended: socks reply: EOF
+meter: 07:24:48.593 download #47 ended: socks reply: EOF
+meter: 07:24:48.593 interactive #47 ended: socks reply: EOF
+meter: 07:24:48.645 interactive #48 ended: socks reply: EOF
+meter: 07:24:48.645 download #48 ended: socks reply: EOF
+meter: 07:24:48.695 interactive #49 ended: socks reply: EOF
+meter: 07:24:48.696 download #49 ended: socks reply: EOF
+meter: 07:24:48.746 download #50 ended: socks reply: EOF
+meter: 07:24:48.746 interactive #50 ended: socks reply: EOF
+meter: 07:24:48.798 interactive #51 ended: socks reply: EOF
+meter: 07:24:48.798 download #51 ended: socks reply: EOF
+meter: 07:24:48.848 download #52 ended: socks reply: EOF
+meter: 07:24:48.848 interactive #52 ended: socks reply: EOF
+meter: 07:24:48.899 interactive #53 ended: socks reply: EOF
+meter: 07:24:48.899 download #53 ended: socks reply: EOF
+meter: 07:24:48.950 download #54 ended: socks reply: EOF
+meter: 07:24:48.950 interactive #54 ended: socks reply: EOF
+meter: 07:24:49.001 interactive #55 ended: socks reply: EOF
+meter: 07:24:49.001 download #55 ended: socks reply: EOF
+meter: 07:24:49.052 download #56 ended: socks reply: EOF
+meter: 07:24:49.052 interactive #56 ended: socks reply: EOF
+meter: 07:24:49.103 interactive #57 ended: socks reply: EOF
+meter: 07:24:49.103 download #57 ended: socks reply: EOF
+meter: 07:24:49.154 interactive #58 ended: socks reply: EOF
+meter: 07:24:49.154 download #58 ended: socks reply: EOF
+meter: 07:24:49.205 interactive #59 ended: socks reply: EOF
+meter: 07:24:49.206 download #59 ended: socks reply: EOF
+meter: 07:24:49.256 interactive #60 ended: socks reply: EOF
+meter: 07:24:49.256 download #60 ended: socks reply: EOF
+meter: 07:24:49.307 download #61 ended: socks reply: EOF
+meter: 07:24:49.307 interactive #61 ended: socks reply: EOF
+meter: 07:24:49.358 download #62 ended: socks reply: EOF
+meter: 07:24:49.359 interactive #62 ended: socks reply: EOF
+meter: 07:24:49.409 download #63 ended: socks reply: EOF
+meter: 07:24:49.409 interactive #63 ended: socks reply: EOF
+meter: 07:24:49.461 download #64 ended: socks reply: EOF
+meter: 07:24:49.461 interactive #64 ended: socks reply: EOF
+meter: 07:24:49.512 interactive #65 ended: socks reply: EOF
+meter: 07:24:49.512 download #65 ended: socks reply: EOF
+meter: 07:24:49.563 download #66 ended: socks reply: EOF
+meter: 07:24:49.563 interactive #66 ended: socks reply: EOF
+meter: 07:24:49.614 interactive #67 ended: socks reply: EOF
+meter: 07:24:49.614 download #67 ended: socks reply: EOF
+meter: 07:24:49.665 download #68 ended: socks reply: EOF
+meter: 07:24:49.665 interactive #68 ended: socks reply: EOF
+meter: 07:24:49.716 interactive #69 ended: socks reply: EOF
+meter: 07:24:49.716 download #69 ended: socks reply: EOF
+meter: 07:24:49.767 download #70 ended: socks reply: EOF
+meter: 07:24:49.767 interactive #70 ended: socks reply: EOF
+meter: 07:24:49.818 interactive #71 ended: socks reply: EOF
+meter: 07:24:49.818 download #71 ended: socks reply: EOF
+meter: 07:24:49.870 interactive #72 ended: socks reply: EOF
+meter: 07:24:49.870 download #72 ended: socks reply: EOF
+meter: 07:24:49.921 download #73 ended: socks reply: EOF
+meter: 07:24:49.921 interactive #73 ended: socks reply: EOF
+meter: 07:24:49.972 interactive #74 ended: socks reply: EOF
+meter: 07:24:49.972 download #74 ended: socks reply: EOF
+meter: 07:24:50.023 interactive #75 ended: socks reply: EOF
+meter: 07:24:50.023 download #75 ended: socks reply: EOF
+meter: 07:24:50.074 interactive #76 ended: socks reply: EOF
+meter: 07:24:50.074 download #76 ended: socks reply: EOF
+meter: 07:24:50.125 download #77 ended: socks reply: EOF
+meter: 07:24:50.125 interactive #77 ended: socks reply: EOF
+meter: 07:24:50.176 interactive #78 ended: socks reply: EOF
+meter: 07:24:50.176 download #78 ended: socks reply: EOF
+meter: 07:24:50.227 interactive #79 ended: socks reply: EOF
+meter: 07:24:50.227 download #79 ended: socks reply: EOF
+meter: 07:24:50.278 download #80 ended: socks reply: EOF
+meter: 07:24:50.279 interactive #80 ended: socks reply: EOF
+meter: 07:24:50.329 interactive #81 ended: socks reply: EOF
+meter: 07:24:50.329 download #81 ended: socks reply: EOF
+meter: 07:24:50.380 interactive #82 ended: socks reply: EOF
+meter: 07:24:50.380 download #82 ended: socks reply: EOF
+meter: 07:24:50.431 interactive #83 ended: socks reply: EOF
+meter: 07:24:50.431 download #83 ended: socks reply: EOF
+meter: 07:24:50.482 interactive #84 ended: socks reply: EOF
+meter: 07:24:50.482 download #84 ended: socks reply: EOF
+meter: 07:24:50.533 interactive #85 ended: socks reply: EOF
+meter: 07:24:50.533 download #85 ended: socks reply: EOF
+meter: 07:24:50.584 interactive #86 ended: socks reply: EOF
+meter: 07:24:50.584 download #86 ended: socks reply: EOF
+meter: 07:24:50.635 download #87 ended: socks reply: EOF
+meter: 07:24:50.635 interactive #87 ended: socks reply: EOF
+meter: 07:24:50.687 download #88 ended: socks reply: EOF
+meter: 07:24:50.687 interactive #88 ended: socks reply: EOF
+meter: 07:24:50.738 download #89 ended: socks reply: EOF
+meter: 07:24:50.738 interactive #89 ended: socks reply: EOF
+meter: 07:24:50.788 download #90 ended: socks reply: EOF
+meter: 07:24:50.789 interactive #90 ended: socks reply: EOF
+meter: 07:24:50.839 interactive #91 ended: socks reply: EOF
+meter: 07:24:50.839 download #91 ended: socks reply: EOF
+meter: 07:24:50.891 interactive #92 ended: socks reply: EOF
+meter: 07:24:50.891 download #92 ended: socks reply: EOF
+meter: 07:24:50.942 download #93 ended: socks reply: EOF
+meter: 07:24:50.942 interactive #93 ended: socks reply: EOF
+meter: 07:24:50.993 download #94 ended: socks reply: EOF
+meter: 07:24:50.993 interactive #94 ended: socks reply: EOF
+meter: 07:24:51.044 download #95 ended: socks reply: EOF
+meter: 07:24:51.044 interactive #95 ended: socks reply: EOF
+meter: 07:24:51.095 download #96 ended: socks reply: EOF
+meter: 07:24:51.095 interactive #96 ended: socks reply: EOF
+meter: 07:24:51.146 download #97 ended: socks reply: EOF
+meter: 07:24:51.146 interactive #97 ended: socks reply: EOF
+meter: 07:24:51.197 download #98 ended: socks reply: EOF
+meter: 07:24:51.197 interactive #98 ended: socks reply: EOF
+meter: 07:24:51.248 download #99 ended: socks reply: EOF
+meter: 07:24:51.248 interactive #99 ended: socks reply: EOF
+meter: 07:24:51.299 download #100 ended: socks reply: EOF
+meter: 07:24:51.299 interactive #100 ended: socks reply: EOF
+meter: 07:24:51.350 download #101 ended: socks reply: EOF
+meter: 07:24:51.350 interactive #101 ended: socks reply: EOF
+meter: 07:24:51.401 download #102 ended: socks reply: EOF
+meter: 07:24:51.401 interactive #102 ended: socks reply: EOF
+meter: 07:24:51.453 download #103 ended: socks reply: EOF
+meter: 07:24:51.453 interactive #103 ended: socks reply: EOF
+meter: 07:24:51.504 interactive #104 ended: socks reply: EOF
+meter: 07:24:51.504 download #104 ended: socks reply: EOF
+meter: 07:24:51.555 download #105 ended: socks reply: EOF
+meter: 07:24:51.555 interactive #105 ended: socks reply: EOF
+meter: 07:24:51.606 download #106 ended: socks reply: EOF
+meter: 07:24:51.606 interactive #106 ended: socks reply: EOF
+meter: 07:24:51.657 interactive #107 ended: socks reply: EOF
+meter: 07:24:51.657 download #107 ended: socks reply: EOF
+meter: 07:24:51.708 download #108 ended: socks reply: EOF
+meter: 07:24:51.708 interactive #108 ended: socks reply: EOF
+meter: 07:24:51.759 interactive #109 ended: socks reply: EOF
+meter: 07:24:51.759 download #109 ended: socks reply: EOF
+meter: 07:24:51.810 download #110 ended: socks reply: EOF
+meter: 07:24:51.810 interactive #110 ended: socks reply: EOF
+meter: 07:24:51.862 download #111 ended: socks reply: EOF
+meter: 07:24:51.862 interactive #111 ended: socks reply: EOF
+meter: 07:24:51.912 interactive #112 ended: socks reply: EOF
+meter: 07:24:51.912 download #112 ended: socks reply: EOF
+meter: 07:24:51.963 download #113 ended: socks reply: EOF
+meter: 07:24:51.963 interactive #113 ended: socks reply: EOF
+meter: 07:24:52.014 download #114 ended: socks reply: EOF
+meter: 07:24:52.014 interactive #114 ended: socks reply: EOF
+meter: 07:24:52.066 interactive #115 ended: socks reply: EOF
+meter: 07:24:52.066 download #115 ended: socks reply: EOF
+meter: 07:24:52.116 interactive #116 ended: socks reply: EOF
+meter: 07:24:52.116 download #116 ended: socks reply: EOF
+meter: 07:24:52.168 interactive #117 ended: socks reply: EOF
+meter: 07:24:52.168 download #117 ended: socks reply: EOF
+meter: 07:24:52.219 interactive #118 ended: socks reply: EOF
+meter: 07:24:52.219 download #118 ended: socks reply: EOF
+meter: 07:24:52.270 interactive #119 ended: socks reply: EOF
+meter: 07:24:52.270 download #119 ended: socks reply: EOF
+meter: 07:24:52.321 download #120 ended: socks reply: EOF
+meter: 07:24:52.321 interactive #120 ended: socks reply: EOF
+meter: 07:24:52.372 interactive #121 ended: socks reply: EOF
+meter: 07:24:52.372 download #121 ended: socks reply: EOF
+meter: 07:24:52.423 interactive #122 ended: socks reply: EOF
+meter: 07:24:52.423 download #122 ended: socks reply: EOF
+meter: 07:24:52.474 download #123 ended: socks reply: EOF
+meter: 07:24:52.474 interactive #123 ended: socks reply: EOF
+meter: 07:24:52.525 interactive #124 ended: socks reply: EOF
+meter: 07:24:52.525 download #124 ended: socks reply: EOF
+meter: 07:24:52.576 interactive #125 ended: socks reply: EOF
+meter: 07:24:52.576 download #125 ended: socks reply: EOF
+meter: 07:24:52.627 interactive #126 ended: socks reply: EOF
+meter: 07:24:52.627 download #126 ended: socks reply: EOF
+meter: 07:24:52.679 interactive #127 ended: socks reply: EOF
+meter: 07:24:52.679 download #127 ended: socks reply: EOF
+meter: 07:24:52.731 download #128 ended: socks reply: EOF
+meter: 07:24:52.731 interactive #128 ended: socks reply: EOF
+meter: 07:24:52.782 download #129 ended: socks reply: EOF
+meter: 07:24:52.782 interactive #129 ended: socks reply: EOF
+meter: 07:24:52.832 download #130 ended: socks reply: EOF
+meter: 07:24:52.832 interactive #130 ended: socks reply: EOF
+meter: 07:24:52.883 download #131 ended: socks reply: EOF
+meter: 07:24:52.883 interactive #131 ended: socks reply: EOF
+meter: 07:24:52.934 download #132 ended: socks reply: EOF
+meter: 07:24:52.934 interactive #132 ended: socks reply: EOF
+meter: 07:24:52.985 download #133 ended: socks reply: EOF
+meter: 07:24:52.986 interactive #133 ended: socks reply: EOF
+meter: 07:24:53.036 interactive #134 ended: socks reply: EOF
+meter: 07:24:53.036 download #134 ended: socks reply: EOF
+meter: 07:24:53.088 download #135 ended: socks reply: EOF
+meter: 07:24:53.088 interactive #135 ended: socks reply: EOF
+meter: 07:24:53.139 interactive #136 ended: socks reply: EOF
+meter: 07:24:53.139 download #136 ended: socks reply: EOF
+meter: 07:24:53.190 interactive #137 ended: socks reply: EOF
+meter: 07:24:53.190 download #137 ended: socks reply: EOF
+meter: 07:24:53.241 interactive #138 ended: socks reply: EOF
+meter: 07:24:53.241 download #138 ended: socks reply: EOF
+meter: 07:24:53.292 interactive #139 ended: socks reply: EOF
+meter: 07:24:53.292 download #139 ended: socks reply: EOF
+meter: 07:24:53.343 interactive #140 ended: socks reply: EOF
+meter: 07:24:53.343 download #140 ended: socks reply: EOF
+meter: 07:24:53.394 interactive #141 ended: socks reply: EOF
+meter: 07:24:53.394 download #141 ended: socks reply: EOF
+meter: 07:24:53.445 download #142 ended: socks reply: EOF
+meter: 07:24:53.445 interactive #142 ended: socks reply: EOF
+meter: 07:24:53.496 download #143 ended: socks reply: EOF
+meter: 07:24:53.496 interactive #143 ended: socks reply: EOF
+meter: 07:24:53.547 download #144 ended: socks reply: EOF
+meter: 07:24:53.547 interactive #144 ended: socks reply: EOF
+meter: 07:24:53.598 interactive #145 ended: socks reply: EOF
+meter: 07:24:53.598 download #145 ended: socks reply: EOF
+meter: 07:24:53.649 download #146 ended: socks reply: EOF
+meter: 07:24:53.650 interactive #146 ended: socks reply: EOF
+meter: 07:24:53.700 download #147 ended: socks reply: EOF
+meter: 07:24:53.700 interactive #147 ended: socks reply: EOF
+meter: 07:24:53.752 interactive #148 ended: socks reply: EOF
+meter: 07:24:53.752 download #148 ended: socks reply: EOF
+meter: 07:24:53.802 interactive #149 ended: socks reply: EOF
+meter: 07:24:53.802 download #149 ended: socks reply: EOF
+meter: 07:24:53.854 download #150 ended: socks reply: EOF
+meter: 07:24:53.854 interactive #150 ended: socks reply: EOF
+meter: 07:24:53.905 interactive #151 ended: socks reply: EOF
+meter: 07:24:53.905 download #151 ended: socks reply: EOF
+meter: 07:24:53.956 interactive #152 ended: socks reply: EOF
+meter: 07:24:53.956 download #152 ended: socks reply: EOF
+meter: 07:24:54.007 interactive #153 ended: socks reply: EOF
+meter: 07:24:54.007 download #153 ended: socks reply: EOF
+meter: 07:24:54.059 interactive #154 ended: socks reply: EOF
+meter: 07:24:54.059 download #154 ended: socks reply: EOF
+meter: 07:24:54.109 interactive #155 ended: socks reply: EOF
+meter: 07:24:54.109 download #155 ended: socks reply: EOF
+meter: 07:24:54.160 interactive #156 ended: socks reply: EOF
+meter: 07:24:54.160 download #156 ended: socks reply: EOF
+meter: 07:24:54.211 interactive #157 ended: socks reply: EOF
+meter: 07:24:54.211 download #157 ended: socks reply: EOF
+meter: 07:24:54.262 download #158 ended: socks reply: EOF
+meter: 07:24:54.262 interactive #158 ended: socks reply: EOF
+meter: 07:24:54.313 download #159 ended: socks reply: EOF
+meter: 07:24:54.313 interactive #159 ended: socks reply: EOF
+meter: 07:24:54.364 download #160 ended: socks reply: EOF
+meter: 07:24:54.364 interactive #160 ended: socks reply: EOF
+meter: 07:24:54.415 interactive #161 ended: socks reply: EOF
+meter: 07:24:54.415 download #161 ended: socks reply: EOF
+meter: 07:24:54.466 interactive #162 ended: socks reply: EOF
+meter: 07:24:54.466 download #162 ended: socks reply: EOF
+meter: 07:24:54.517 interactive #163 ended: socks reply: EOF
+meter: 07:24:54.517 download #163 ended: socks reply: EOF
+meter: 07:24:54.568 download #164 ended: socks reply: EOF
+meter: 07:24:54.568 interactive #164 ended: socks reply: EOF
+meter: 07:24:54.619 download #165 ended: socks reply: EOF
+meter: 07:24:54.619 interactive #165 ended: socks reply: EOF
+meter: 07:24:54.671 download #166 ended: socks reply: EOF
+meter: 07:24:54.671 interactive #166 ended: socks reply: EOF
+meter: 07:24:54.721 download #167 ended: socks reply: EOF
+meter: 07:24:54.721 interactive #167 ended: socks reply: EOF
+meter: 07:24:54.772 download #168 ended: socks reply: EOF
+meter: 07:24:54.772 interactive #168 ended: socks reply: EOF
+meter: 07:24:54.823 download #169 ended: socks reply: EOF
+meter: 07:24:54.823 interactive #169 ended: socks reply: EOF
+meter: 07:24:54.875 interactive #170 ended: socks reply: EOF
+meter: 07:24:54.875 download #170 ended: socks reply: EOF
+meter: 07:24:54.926 interactive #171 ended: socks reply: EOF
+meter: 07:24:54.926 download #171 ended: socks reply: EOF
+meter: 07:24:54.977 download #172 ended: socks reply: EOF
+meter: 07:24:54.977 interactive #172 ended: socks reply: EOF
+meter: 07:24:55.028 download #173 ended: socks reply: EOF
+meter: 07:24:55.028 interactive #173 ended: socks reply: EOF
+meter: 07:24:55.080 interactive #174 ended: socks reply: EOF
+meter: 07:24:55.080 download #174 ended: socks reply: EOF
+meter: 07:24:55.131 download #175 ended: socks reply: EOF
+meter: 07:24:55.131 interactive #175 ended: socks reply: EOF
+meter: 07:24:55.182 interactive #176 ended: socks reply: EOF
+meter: 07:24:55.182 download #176 ended: socks reply: EOF
+meter: 07:24:55.233 download #177 ended: socks reply: EOF
+meter: 07:24:55.233 interactive #177 ended: socks reply: EOF
+meter: 07:24:55.285 interactive #178 ended: socks reply: EOF
+meter: 07:24:55.285 download #178 ended: socks reply: EOF
+meter: 07:24:55.335 interactive #179 ended: socks reply: EOF
+meter: 07:24:55.335 download #179 ended: socks reply: EOF
+meter: 07:24:55.386 interactive #180 ended: socks reply: EOF
+meter: 07:24:55.386 download #180 ended: socks reply: EOF
+meter: 07:24:55.438 interactive #181 ended: socks reply: EOF
+meter: 07:24:55.438 download #181 ended: socks reply: EOF
+meter: 07:24:55.489 interactive #182 ended: socks reply: EOF
+meter: 07:24:55.489 download #182 ended: socks reply: EOF
+meter: 07:24:55.540 download #183 ended: socks reply: EOF
+meter: 07:24:55.540 interactive #183 ended: socks reply: EOF
+meter: 07:24:55.591 interactive #184 ended: socks reply: EOF
+meter: 07:24:55.591 download #184 ended: socks reply: EOF
+meter: 07:24:55.642 interactive #185 ended: socks reply: EOF
+meter: 07:24:55.642 download #185 ended: socks reply: EOF
+meter: 07:24:55.693 download #186 ended: socks reply: EOF
+meter: 07:24:55.693 interactive #186 ended: socks reply: EOF
+meter: 07:24:55.744 interactive #187 ended: socks reply: EOF
+meter: 07:24:55.744 download #187 ended: socks reply: EOF
+meter: 07:24:55.795 download #188 ended: socks reply: EOF
+meter: 07:24:55.795 interactive #188 ended: socks reply: EOF
+meter: 07:24:55.846 interactive #189 ended: socks reply: EOF
+meter: 07:24:55.846 download #189 ended: socks reply: EOF
+meter: 07:24:55.897 interactive #190 ended: socks reply: EOF
+meter: 07:24:55.897 download #190 ended: socks reply: EOF
+meter: 07:24:55.948 download #191 ended: socks reply: EOF
+meter: 07:24:55.948 interactive #191 ended: socks reply: EOF
+meter: 07:24:55.999 interactive #192 ended: socks reply: EOF
+meter: 07:24:55.999 download #192 ended: socks reply: EOF
+meter: 07:24:56.050 download #193 ended: socks reply: EOF
+meter: 07:24:56.050 interactive #193 ended: socks reply: EOF
+meter: 07:24:56.101 interactive #194 ended: socks reply: EOF
+meter: 07:24:56.101 download #194 ended: socks reply: EOF
+meter: 07:24:56.152 interactive #195 ended: socks reply: EOF
+meter: 07:24:56.152 download #195 ended: socks reply: EOF
+meter: 07:24:56.203 interactive #196 ended: socks reply: EOF
+meter: 07:24:56.203 download #196 ended: socks reply: EOF
+short fail: +0.000s..+0.001s socks reply: EOF
+short fail: +0.200s..+0.200s socks reply: EOF
+short fail: +0.400s..+0.401s socks reply: EOF
+short fail: +0.600s..+0.600s socks reply: EOF
+short fail: +0.800s..+0.801s socks reply: EOF
+short fail: +1.000s..+1.001s socks reply: EOF
+short fail: +1.199s..+1.200s socks reply: EOF
+short fail: +1.399s..+1.400s socks reply: EOF
+short fail: +1.599s..+1.600s socks reply: EOF
+short fail: +1.799s..+1.800s socks reply: EOF
+short fail: +2.000s..+2.001s socks reply: EOF
+short fail: +2.200s..+2.201s socks reply: EOF
+short fail: +2.400s..+2.401s socks reply: EOF
+short fail: +2.599s..+2.600s socks reply: EOF
+short fail: +2.799s..+2.800s socks reply: EOF
+short fail: +2.999s..+3.000s socks reply: EOF
+short fail: +3.200s..+3.201s socks reply: EOF
+short fail: +3.400s..+3.400s socks reply: EOF
+short fail: +3.600s..+3.601s socks reply: EOF
+short fail: +3.799s..+3.800s socks reply: EOF
+short fail: +3.999s..+4.000s socks reply: EOF
+short fail: +4.200s..+4.201s socks reply: EOF
+short fail: +4.400s..+4.400s socks reply: EOF
+short fail: +4.600s..+4.601s socks reply: EOF
+short fail: +4.799s..+4.800s socks reply: EOF
+short fail: +5.000s..+5.001s socks reply: EOF
+short fail: +5.200s..+5.201s socks reply: EOF
+short fail: +5.399s..+5.400s socks reply: EOF
+short fail: +5.600s..+5.600s socks reply: EOF
+short fail: +5.800s..+5.801s socks reply: EOF
+short fail: +5.999s..+6.000s socks reply: EOF
+short fail: +6.199s..+6.200s socks reply: EOF
+short fail: +6.400s..+6.401s socks reply: EOF
+short fail: +6.600s..+6.601s socks reply: EOF
+short fail: +6.800s..+6.801s socks reply: EOF
+short fail: +7.000s..+7.000s socks reply: EOF
+short fail: +7.199s..+7.200s socks reply: EOF
+short fail: +7.399s..+7.400s socks reply: EOF
+short fail: +7.600s..+7.601s socks reply: EOF
+short fail: +7.800s..+7.801s socks reply: EOF
+short fail: +7.999s..+8.000s socks reply: EOF
+short fail: +8.200s..+8.201s socks reply: EOF
+short fail: +8.400s..+8.400s socks reply: EOF
+short fail: +8.600s..+8.601s socks reply: EOF
+short fail: +8.800s..+8.801s socks reply: EOF
+short fail: +9.000s..+9.000s socks reply: EOF
+short fail: +9.199s..+9.200s socks reply: EOF
+short fail: +9.400s..+9.400s socks reply: EOF
+short fail: +9.599s..+9.600s socks reply: EOF
+short fail: +9.799s..+9.800s socks reply: EOF
+short fail: +9.999s..+10.000s socks reply: EOF

@@ -1,0 +1,31 @@
+07:25:47.581431 bench: target 127.0.0.1:35505, reality target 127.0.0.1:41599, xray A:35891 B:41765 C:38941, userns=false
+07:26:03.964393 blackhole #0 suspect=480ms failed=2s closed=2.1s firstBackup=770ms shortGap=860ms longGap=2.69s interGap=2.83s shortFail=0/50 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1.5s): dial: context deadline exceeded
+07:26:03.964401           tcp_info at detection: {unacked=0 retr=0 last_ack=790ms last_rx=791ms rtt=55.57ms} {unacked=0 retr=0 last_ack=709ms last_rx=709ms rtt=39.782ms} {unacked=0 retr=0 last_ack=55ms last_rx=855ms rtt=7.584ms} ...(7 sockets)
+07:26:20.338991 blackhole #1 suspect=530ms failed=2.1s closed=2.2s firstBackup=770ms shortGap=780ms longGap=2.72s interGap=2.83s shortFail=0/50 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1.5s): dial: context deadline exceeded
+07:26:20.338999           tcp_info at detection: {unacked=0 retr=0 last_ack=380ms last_rx=381ms rtt=51.95ms} {unacked=0 retr=0 last_ack=181ms last_rx=182ms rtt=50.987ms} {unacked=0 retr=0 last_ack=49ms last_rx=49ms rtt=44.976ms} ...(7 sockets)
+07:26:36.669857 blackhole #2 suspect=730ms failed=2.3s closed=2.4s firstBackup=980ms shortGap=780ms longGap=2.88s interGap=3.03s shortFail=0/49 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1.5s): dial: context deadline exceeded
+07:26:36.669865           tcp_info at detection: {unacked=0 retr=0 last_ack=708ms last_rx=708ms rtt=41.285ms} {unacked=0 retr=0 last_ack=381ms last_rx=381ms rtt=51.579ms} {unacked=0 retr=0 last_ack=59ms last_rx=860ms rtt=7.734ms} ...(5 sockets)
+07:26:52.963463 freeze    #0 suspect=1.6s failed=2.53s closed=2.6s firstBackup=1.9s shortGap=360ms longGap=3.07s interGap=3.19s shortFail=0/50 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:38936->127.0.0.1:43153: i/o timeout
+07:26:52.963471           tcp_info at detection: {unacked=0 retr=0 last_ack=144ms last_rx=144ms rtt=51.322ms} {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=42.233ms} {unacked=0 retr=0 last_ack=50ms last_rx=850ms rtt=7.894ms}
+07:27:09.306160 freeze    #1 suspect=1.6s failed=2.65s closed=2.7s firstBackup=2.06s shortGap=320ms longGap=3.27s interGap=3.42s shortFail=0/50 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:59590->127.0.0.1:37359: i/o timeout
+07:27:09.306166           tcp_info at detection: {unacked=0 retr=0 last_ack=702ms last_rx=702ms rtt=42.228ms} {unacked=0 retr=0 last_ack=50ms last_rx=851ms rtt=7.884ms} {unacked=0 retr=0 last_ack=52ms last_rx=53ms rtt=39.266ms}
+07:27:25.645893 freeze    #2 suspect=1.6s failed=2.52s closed=2.6s firstBackup=1.96s shortGap=310ms longGap=3s interGap=3.15s shortFail=0/50 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:41718->127.0.0.1:33871: i/o timeout
+07:27:25.645899           tcp_info at detection: {unacked=0 retr=0 last_ack=144ms last_rx=145ms rtt=53.913ms} {unacked=0 retr=0 last_ack=53ms last_rx=852ms rtt=7.5ms} {unacked=0 retr=0 last_ack=704ms last_rx=704ms rtt=39.052ms}
+07:27:41.994886 reset     #0 suspect=10ms failed=200ms closed=200ms firstBackup=320ms shortGap=600ms longGap=450ms interGap=540ms shortFail=0/50 reconnects=1 0 conns closed: confirming probe failed: probe connect (limit 1.5s): write tcp 127.0.0.1:53424->127.0.0.1:38211: write: connection reset by peer
+07:27:58.311093 reset     #1 suspect=0s failed=200ms closed=200ms firstBackup=320ms shortGap=420ms longGap=460ms interGap=590ms shortFail=0/50 reconnects=1 0 conns closed: confirming probe failed: probe connect (limit 1.5s): write tcp 127.0.0.1:52448->127.0.0.1:33385: write: connection reset by peer
+07:28:14.665242 reset     #2 suspect=0s failed=170ms closed=200ms firstBackup=340ms shortGap=360ms longGap=550ms interGap=690ms shortFail=0/51 reconnects=1 0 conns closed: confirming probe failed: probe connect (limit 1.5s): write tcp 127.0.0.1:53498->127.0.0.1:38851: write: connection reset by peer
+07:28:30.984801 latency   #0 suspect=never failed=never closed=never firstBackup=never shortGap=860ms longGap=180ms interGap=500ms shortFail=0/50 reconnects=0 
+07:28:30.984809           tcp_info at detection: {unacked=0 retr=0 last_ack=3ms last_rx=3ms rtt=39.084ms} {unacked=0 retr=0 last_ack=98ms last_rx=98ms rtt=8.561ms} {unacked=0 retr=0 last_ack=202ms last_rx=202ms rtt=40.328ms} ...(6 sockets)
+07:28:47.284434 latency   #1 suspect=never failed=never closed=never firstBackup=never shortGap=810ms longGap=180ms interGap=500ms shortFail=0/49 reconnects=0 
+07:28:47.284440           tcp_info at detection: {unacked=0 retr=0 last_ack=56ms last_rx=155ms rtt=7.694ms} {unacked=0 retr=0 last_ack=200ms last_rx=201ms rtt=40.22ms} {unacked=0 retr=0 last_ack=15ms last_rx=16ms rtt=40.895ms} ...(6 sockets)
+07:29:03.627718 latency   #2 suspect=never failed=never closed=never firstBackup=never shortGap=630ms longGap=180ms interGap=500ms shortFail=0/50 reconnects=0 
+07:29:03.627726           tcp_info at detection: {unacked=0 retr=0 last_ack=395ms last_rx=396ms rtt=53.086ms} {unacked=0 retr=0 last_ack=160ms last_rx=160ms rtt=51.521ms} {unacked=0 retr=0 last_ack=54ms last_rx=153ms rtt=7.734ms} ...(5 sockets)
+
+## Summary: mesh, 3 run(s) per scenario, fault 10s, userns=false
+
+| scenario | detect (suspect) p50/max | new conns on backup p50/p95/max | short gap p50/p95/max | long gap p50/max | interactive gap p50/max | close conns p50 | short fails |
+|---|---|---|---|---|---|---|---|
+| blackhole | 530ms / 730ms | 770ms / 980ms / 980ms | 780ms / 860ms / 860ms | 2.72s / 2.88s | 2.83s / 3.03s | 2.2s | 0/149 |
+| freeze | 1.6s / 1.6s | 1.96s / 2.06s / 2.06s | 320ms / 360ms / 360ms | 3.07s / 3.27s | 3.19s / 3.42s | 2.6s | 0/150 |
+| reset | 0s / 10ms | 320ms / 340ms / 340ms | 420ms / 600ms / 600ms | 460ms / 550ms | 590ms / 690ms | 200ms | 0/151 |
+| latency | never / never | never / never / never | 810ms / 860ms / 860ms | 180ms / 180ms | 500ms / 500ms | never | 0/149 |

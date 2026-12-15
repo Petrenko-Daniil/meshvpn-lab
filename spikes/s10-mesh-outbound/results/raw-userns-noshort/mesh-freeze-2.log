@@ -1,0 +1,20 @@
+# freeze run 2, t0=07:22:54.040 heal=07:23:04.042
+  +1.601s transition   A  conn=0    healthy -> suspect: conn 4: request without reply for 1.599s
+  +2.003s probe        A  conn=0    read tcp 127.0.0.1:59462->127.0.0.1:37175: i/o timeout, 12149 bytes in 502ms
+  +2.003s transition   A  conn=0    suspect -> failed: confirming probe failed: read tcp 127.0.0.1:59462->127.0.0.1:37175: i/o timeout
+  +2.100s close-path   A  conn=0    2 conns closed: confirming probe failed: read tcp 127.0.0.1:59462->127.0.0.1:37175: i/o timeout
+  +2.153s dial         B  conn=8    tcp 127.0.0.1:42233 in 2ms inbound=in domain=""
+  +2.153s dial         B  conn=9    tcp 127.0.0.1:42233 in 2ms inbound=in domain=""
+  +3.104s probe        A  conn=0    read tcp 127.0.0.1:59466->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +4.203s probe        A  conn=0    read tcp 127.0.0.1:59476->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +5.303s probe        A  conn=0    read tcp 127.0.0.1:59480->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +6.304s probe        A  conn=0    read tcp 127.0.0.1:59484->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +7.404s probe        A  conn=0    read tcp 127.0.0.1:55172->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +8.504s probe        A  conn=0    read tcp 127.0.0.1:55174->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+  +9.504s probe        A  conn=0    read tcp 127.0.0.1:55180->127.0.0.1:37175: i/o timeout, 12149 bytes in 503ms
+ +10.103s probe        A  conn=0    ok, 131072 bytes in 2ms
+ +10.103s transition   A  conn=0    failed -> recovering: probe succeeded
+ +11.103s probe        A  conn=0    ok, 131072 bytes in 2ms
+ +12.203s probe        A  conn=0    ok, 131072 bytes in 3ms
+meter: 07:22:56.140 download #1 ended: unexpected EOF
+meter: 07:22:56.140 interactive #1 ended: unexpected EOF

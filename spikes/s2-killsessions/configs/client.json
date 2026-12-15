@@ -1,0 +1,24 @@
+{
+  "log": {"loglevel": "none", "access": "none", "error": "none"},
+  "dns": {"hosts": {"s2server.test": "192.0.2.1"}},
+  "inbounds": [
+    {"tag": "socks-tcp", "listen": "127.0.0.1", "port": 18011, "protocol": "socks", "settings": {"udp": false}},
+    {"tag": "socks-reality", "listen": "127.0.0.1", "port": 18012, "protocol": "socks", "settings": {"udp": false}}
+  ],
+  "outbounds": [
+    {"tag": "out-tcp", "protocol": "vless", "sendThrough": "198.51.100.7",
+     "settings": {"vnext": [{"address": "s2server.test", "port": 18001,
+       "users": [{"id": "00000000-0000-4000-8000-000000000001", "encryption": "none"}]}]},
+     "streamSettings": {"network": "tcp", "security": "none", "sockopt": {"domainStrategy": "UseIPv4"}}},
+    {"tag": "out-reality", "protocol": "vless", "sendThrough": "198.51.100.7",
+     "settings": {"vnext": [{"address": "s2server.test", "port": 18002,
+       "users": [{"id": "00000000-0000-4000-8000-000000000002", "encryption": "none", "flow": "xtls-rprx-vision"}]}]},
+     "streamSettings": {"network": "tcp", "security": "reality", "sockopt": {"domainStrategy": "UseIPv4"},
+       "realitySettings": {"serverName": "www.cloudflare.com", "fingerprint": "chrome",
+         "password": "__PUBLIC_KEY__", "shortId": ""}}}
+  ],
+  "routing": {"rules": [
+    {"type": "field", "inboundTag": ["socks-tcp"], "outboundTag": "out-tcp"},
+    {"type": "field", "inboundTag": ["socks-reality"], "outboundTag": "out-reality"}
+  ]}
+}

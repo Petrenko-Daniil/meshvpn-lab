@@ -1,0 +1,113 @@
+# latency run 3, t0=07:19:09.666 heal=07:19:19.668
+  -0.198s dial         A  conn=34   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +0.300s hedge        B  conn=0    A not connected after 300ms
+  +0.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 2ms)
+  +0.302s dial         B  conn=39   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +0.401s dial         B  conn=41   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +0.501s hedge        B  conn=0    A not connected after 300ms
+  +0.503s dial         B  conn=43   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +0.602s dial         B  conn=45   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +0.802s dial         B  conn=47   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +0.905s probe        A  conn=0    ok, 131072 bytes in 605ms
+  +0.905s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +1.300s hedge        B  conn=0    A not connected after 300ms
+  +1.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 2ms)
+  +1.301s dial         B  conn=52   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +1.401s dial         B  conn=54   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +1.500s hedge        B  conn=0    A not connected after 300ms
+  +1.501s dial         B  conn=56   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +1.602s dial         B  conn=58   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +1.802s dial         B  conn=60   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +1.904s probe        A  conn=0    ok, 131072 bytes in 604ms
+  +1.904s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +2.300s hedge        B  conn=0    A not connected after 300ms
+  +2.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 2ms)
+  +2.302s dial         B  conn=65   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +2.402s dial         B  conn=67   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +2.500s hedge        B  conn=0    A not connected after 300ms
+  +2.502s dial         B  conn=69   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +2.602s dial         B  conn=71   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +2.802s dial         B  conn=73   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +2.905s probe        A  conn=0    ok, 131072 bytes in 604ms
+  +2.905s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +3.300s hedge        B  conn=0    A not connected after 300ms
+  +3.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 2ms)
+  +3.301s dial         B  conn=78   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +3.402s dial         B  conn=80   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +3.501s hedge        B  conn=0    A not connected after 300ms
+  +3.502s dial         B  conn=82   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +3.602s dial         B  conn=84   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +3.802s dial         B  conn=86   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +3.903s probe        A  conn=0    ok, 131072 bytes in 604ms
+  +3.903s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +4.300s hedge        B  conn=0    A not connected after 300ms
+  +4.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 2ms)
+  +4.302s dial         B  conn=91   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +4.401s dial         B  conn=93   tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +4.501s hedge        B  conn=0    A not connected after 300ms
+  +4.503s dial         A  conn=95   tcp 127.0.0.1:35197 in 302ms inbound=in domain=""
+  +4.602s dial         B  conn=97   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +4.801s dial         B  conn=99   tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +4.905s probe        A  conn=0    ok, 131072 bytes in 605ms
+  +4.905s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +5.300s hedge        B  conn=0    A not connected after 300ms
+  +5.300s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 39ms)
+  +5.302s dial         B  conn=104  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +5.402s dial         B  conn=106  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +5.500s hedge        B  conn=0    A not connected after 300ms
+  +5.502s dial         B  conn=108  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +5.602s dial         B  conn=110  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +5.802s dial         B  conn=112  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +5.904s probe        A  conn=0    ok, 131072 bytes in 603ms
+  +5.904s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +6.301s hedge        B  conn=0    A not connected after 300ms
+  +6.303s dial         A  conn=116  tcp 127.0.0.1:35197 in 302ms inbound=in domain=""
+  +6.301s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 39ms)
+  +6.402s dial         B  conn=119  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +6.501s hedge        B  conn=0    A not connected after 300ms
+  +6.502s dial         B  conn=121  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +6.601s dial         B  conn=123  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +6.802s dial         B  conn=125  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +7.002s dial         B  conn=127  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +7.005s probe        A  conn=0    ok, 131072 bytes in 605ms
+  +7.005s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +7.500s hedge        B  conn=0    A not connected after 300ms
+  +7.500s transition   A  conn=0    healthy -> suspect: dial not done after 300ms (typical 72ms)
+  +7.502s dial         B  conn=132  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +7.602s dial         B  conn=134  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +7.701s hedge        B  conn=0    A not connected after 300ms
+  +7.702s dial         A  conn=136  tcp 127.0.0.1:35197 in 302ms inbound=in domain=""
+  +7.802s dial         B  conn=138  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +8.002s dial         B  conn=140  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +8.106s probe        A  conn=0    ok, 131072 bytes in 606ms
+  +8.106s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +8.503s hedge        B  conn=0    A not connected after 302.602536ms
+  +8.503s dial         A  conn=143  tcp 127.0.0.1:35197 in 303ms inbound=in domain=""
+  +8.503s transition   A  conn=0    healthy -> suspect: dial not done after 302.602536ms (typical 101ms)
+  +8.602s dial         B  conn=146  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +8.703s hedge        B  conn=0    A not connected after 302.602536ms
+  +8.704s dial         A  conn=148  tcp 127.0.0.1:35197 in 304ms inbound=in domain=""
+  +8.802s dial         B  conn=150  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +9.001s dial         B  conn=152  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+  +9.201s dial         B  conn=154  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+  +9.205s probe        A  conn=0    ok, 131072 bytes in 605ms
+  +9.205s transition   A  conn=0    suspect -> healthy: confirming probe succeeded (false alarm)
+  +9.703s dial         A  conn=157  tcp 127.0.0.1:35197 in 303ms inbound=in domain=""
+  +9.904s dial         A  conn=159  tcp 127.0.0.1:35197 in 303ms inbound=in domain=""
+ +10.102s dial         A  conn=161  tcp 127.0.0.1:35197 in 302ms inbound=in domain=""
+ +10.152s dial         A  conn=162  tcp 127.0.0.1:35197 in 152ms inbound=in domain=""
+ +10.201s dial         A  conn=164  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +10.402s dial         A  conn=166  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +10.602s dial         A  conn=168  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +10.802s dial         A  conn=170  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+ +11.002s dial         A  conn=172  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +11.202s dial         A  conn=174  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +11.402s dial         A  conn=176  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+ +11.601s dial         A  conn=178  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +11.801s dial         A  conn=180  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+ +12.001s dial         A  conn=182  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +12.201s dial         A  conn=184  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +12.402s dial         A  conn=186  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +12.602s dial         A  conn=188  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""
+ +12.801s dial         A  conn=190  tcp 127.0.0.1:35197 in 2ms inbound=in domain=""
+ +13.002s dial         A  conn=192  tcp 127.0.0.1:35197 in 1ms inbound=in domain=""

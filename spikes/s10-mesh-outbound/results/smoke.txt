@@ -1,0 +1,22 @@
+07:29:03.914008 bench: target 127.0.0.1:44971, reality target 127.0.0.1:41585, xray A:34037 B:36439 C:43583, userns=false
+== 1. per-path dial (mesh-owned hops; C is a 2-hop chain B→C)
+  path A: src=127.0.0.2 (egress of path A) in 239ms err=<nil>
+  path B: src=127.0.0.3 (egress of path B) in 248ms err=<nil>
+  path C: src=127.0.0.4 (egress of path C) in 298ms err=<nil>
+== 2. through the SOCKS inbound (route final → mesh)
+== 3. TCP_INFO of live outer sockets (during a download)
+  path A: state=1 unacked=0 rtt=41.268ms last_ack=16ms last_rx=16ms bytes_recv=957160 retr=0
+  path A: state=1 unacked=0 rtt=24.262ms last_ack=155ms last_rx=155ms bytes_recv=8500 retr=0
+  path A: state=1 unacked=0 rtt=52.993ms last_ack=55ms last_rx=56ms bytes_recv=0 retr=0
+  short requests ok 8/8, download chunks 39, interactive replies 7
+  tracker: map[mesh:10], first: inbound=mixed/in src=127.0.0.1:39052 dst=127.0.0.1:44971 outbound=mesh, bytes to app 1295913
+== 4. closing live connections of a path: does the app see it?
+  ClosePath(A) closed 1 conns; app read ended after 115µs with EOF
+== 5. runtime path set change (after start)
+  SetPaths [D,B,C] in 150µs; download on removed A ended after 0s with EOF
+  new path D works: src=127.0.0.2 err=<nil>
+  status: B healthy since 07:29:03.919 conns=0 sockets=0
+  status: C healthy since 07:29:03.919 conns=0 sockets=0
+  status: D healthy since 07:29:07.797 conns=0 sockets=0
+== events
+  07:29:07.797 path-removed A 1 conns closed

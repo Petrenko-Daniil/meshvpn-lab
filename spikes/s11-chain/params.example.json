@@ -1,0 +1,17 @@
+{
+  "public_host": "192.0.2.10",
+  "uuid": "00000000-0000-4000-8000-000000000000",
+  "sid": "0123abcd",
+  "entry_priv": "FAKE-entry-reality-private-key",
+  "entry_pub": "FAKE-entry-reality-public-key",
+  "exit_priv": "FAKE-exit-reality-private-key",
+  "exit_pub": "FAKE-exit-reality-public-key",
+  "link_priv": "FAKE-link-reality-private-key",
+  "link_pub": "FAKE-link-reality-public-key",
+  "wg_entry_priv": "FAKE-wg-entry-private-key=",
+  "wg_entry_pub": "FAKE-wg-entry-public-key=",
+  "wg_exit_priv": "FAKE-wg-exit-private-key=",
+  "wg_exit_pub": "FAKE-wg-exit-public-key=",
+  "hy2_auth": "FAKE-hy2-auth",
+  "hy2_pin": "0000000000000000000000000000000000000000000000000000000000000000"
+}

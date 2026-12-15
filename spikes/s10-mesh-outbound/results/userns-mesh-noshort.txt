@@ -1,0 +1,28 @@
+07:20:58.932575 bench: target 127.0.0.1:42233, reality target 127.0.0.1:41789, xray A:43583 B:35401 C:38199, userns=true
+07:21:14.951774 drop      #0 suspect=400ms failed=1.4s closed=1.5s firstBackup=never shortGap=0s longGap=1.58s interGap=1.75s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+07:21:14.951784           tcp_info at detection: {unacked=1 retr=2 last_ack=899ms last_rx=899ms rtt=158µs} {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=36µs}
+07:21:30.975331 drop      #1 suspect=400ms failed=1.4s closed=1.5s firstBackup=never shortGap=0s longGap=1.58s interGap=1.75s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+07:21:30.975342           tcp_info at detection: {unacked=1 retr=2 last_ack=899ms last_rx=899ms rtt=145µs} {unacked=0 retr=0 last_ack=729ms last_rx=729ms rtt=53µs}
+07:21:46.992499 drop      #2 suspect=400ms failed=1.4s closed=1.5s firstBackup=never shortGap=0s longGap=1.58s interGap=1.75s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+07:21:46.992519           tcp_info at detection: {unacked=0 retr=0 last_ack=731ms last_rx=731ms rtt=21µs} {unacked=1 retr=2 last_ack=900ms last_rx=900ms rtt=155µs}
+07:22:03.011946 drop      #3 suspect=400ms failed=1.4s closed=1.5s firstBackup=never shortGap=0s longGap=1.58s interGap=1.75s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+07:22:03.011977           tcp_info at detection: {unacked=1 retr=2 last_ack=901ms last_rx=901ms rtt=138µs} {unacked=0 retr=0 last_ack=732ms last_rx=732ms rtt=28µs}
+07:22:19.028990 drop      #4 suspect=600ms failed=1.6s closed=1.7s firstBackup=never shortGap=0s longGap=1.75s interGap=1.75s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: probe connect (limit 1s): dial: context deadline exceeded
+07:22:19.029014           tcp_info at detection: {unacked=1 retr=2 last_ack=701ms last_rx=701ms rtt=151µs} {unacked=0 retr=0 last_ack=701ms last_rx=701ms rtt=27µs}
+07:22:35.033990 freeze    #0 suspect=1.6s failed=2s closed=2.1s firstBackup=never shortGap=0s longGap=2.18s interGap=2.35s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:50476->127.0.0.1:36527: i/o timeout
+07:22:35.033996           tcp_info at detection: {unacked=0 retr=0 last_ack=99ms last_rx=899ms rtt=3.446ms} {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=23µs}
+07:22:51.038471 freeze    #1 suspect=1.6s failed=2s closed=2.1s firstBackup=never shortGap=0s longGap=2.18s interGap=2.35s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:53490->127.0.0.1:36173: i/o timeout
+07:22:51.038498           tcp_info at detection: {unacked=0 retr=0 last_ack=99ms last_rx=899ms rtt=3.47ms} {unacked=0 retr=0 last_ack=729ms last_rx=729ms rtt=18µs}
+07:23:07.043285 freeze    #2 suspect=1.6s failed=2s closed=2.1s firstBackup=never shortGap=0s longGap=2.18s interGap=2.35s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:59462->127.0.0.1:37175: i/o timeout
+07:23:07.043310           tcp_info at detection: {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=26µs} {unacked=0 retr=0 last_ack=98ms last_rx=898ms rtt=3.457ms}
+07:23:23.047481 freeze    #3 suspect=1.6s failed=2s closed=2.1s firstBackup=never shortGap=0s longGap=2.18s interGap=2.35s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:38088->127.0.0.1:36067: i/o timeout
+07:23:23.047491           tcp_info at detection: {unacked=0 retr=0 last_ack=99ms last_rx=899ms rtt=3.518ms} {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=18µs}
+07:23:39.051848 freeze    #4 suspect=1.6s failed=2s closed=2.1s firstBackup=never shortGap=0s longGap=2.18s interGap=2.35s shortFail=0/0 reconnects=1 2 conns closed: confirming probe failed: read tcp 127.0.0.1:53376->127.0.0.1:40769: i/o timeout
+07:23:39.051857           tcp_info at detection: {unacked=0 retr=0 last_ack=728ms last_rx=728ms rtt=52µs} {unacked=0 retr=0 last_ack=98ms last_rx=897ms rtt=3.486ms}
+
+## Summary: mesh, 5 run(s) per scenario, fault 10s, userns=true
+
+| scenario | detect (suspect) p50/max | new conns on backup p50/p95/max | short gap p50/p95/max | long gap p50/max | interactive gap p50/max | close conns p50 | short fails |
+|---|---|---|---|---|---|---|---|
+| drop | 400ms / 600ms | never / never / never | 0s / 0s / 0s | 1.58s / 1.75s | 1.75s / 1.75s | 1.5s | 0/0 |
+| freeze | 1.6s / 1.6s | never / never / never | 0s / 0s / 0s | 2.18s / 2.18s | 2.35s / 2.35s | 2.1s | 0/0 |

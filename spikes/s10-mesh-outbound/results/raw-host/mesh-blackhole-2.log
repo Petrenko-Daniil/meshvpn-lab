@@ -1,0 +1,90 @@
+# blackhole run 2, t0=07:26:23.344 heal=07:26:33.345
+  -0.110s dial         A  conn=32   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +0.129s dial         A  conn=35   tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +0.730s hedge        B  conn=0    A not connected after 663.15105ms
+  +0.730s transition   A  conn=0    healthy -> suspect: dial not done after 663.15105ms (typical 224ms)
+  +0.916s dial         B  conn=42   tcp 127.0.0.1:35505 in 185ms inbound=in domain=""
+  +0.932s hedge        B  conn=0    A not connected after 670.63299ms
+  +1.097s dial         B  conn=44   tcp 127.0.0.1:35505 in 245ms inbound=in domain=""
+  +1.132s hedge        B  conn=0    A not connected after 670.63299ms
+  +1.219s dial         B  conn=46   tcp 127.0.0.1:35505 in 287ms inbound=in domain=""
+  +1.334s hedge        B  conn=0    A not connected after 670.63299ms
+  +1.404s dial         B  conn=49   tcp 127.0.0.1:35505 in 308ms inbound=in domain=""
+  +1.465s dial         B  conn=51   tcp 127.0.0.1:35505 in 333ms inbound=in domain=""
+  +1.524s dial         B  conn=53   tcp 127.0.0.1:35505 in 242ms inbound=in domain=""
+  +1.588s dial         B  conn=54   tcp 127.0.0.1:35505 in 254ms inbound=in domain=""
+  +1.649s dial         B  conn=55   tcp 127.0.0.1:35505 in 186ms inbound=in domain=""
+  +1.888s dial         B  conn=57   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +2.131s dial         B  conn=60   tcp 127.0.0.1:35505 in 244ms inbound=in domain=""
+  +2.261s dial         B  conn=61   tcp 127.0.0.1:35505 in 192ms inbound=in domain=""
+  +2.302s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.501s
+  +2.302s transition   A  conn=0    suspect -> failed: confirming probe failed: probe connect (limit 1.5s): dial: context deadline exceeded
+  +2.401s close-path   A  conn=0    2 conns closed: confirming probe failed: probe connect (limit 1.5s): dial: context deadline exceeded
+  +2.450s dial         B  conn=64   tcp 127.0.0.1:35505 in 190ms inbound=in domain=""
+  +2.692s dial         B  conn=68   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +2.751s dial         B  conn=70   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +2.751s dial         B  conn=71   tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +2.930s dial         B  conn=73   tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +3.052s dial         B  conn=74   tcp 127.0.0.1:35505 in 182ms inbound=in domain=""
+  +3.295s dial         B  conn=76   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +3.541s dial         B  conn=79   tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+  +3.661s dial         B  conn=80   tcp 127.0.0.1:35505 in 183ms inbound=in domain=""
+  +3.844s dial         B  conn=82   tcp 127.0.0.1:35505 in 184ms inbound=in domain=""
+  +3.902s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.501s
+  +4.079s dial         B  conn=85   tcp 127.0.0.1:35505 in 236ms inbound=in domain=""
+  +4.324s dial         B  conn=88   tcp 127.0.0.1:35505 in 246ms inbound=in domain=""
+  +4.444s dial         B  conn=89   tcp 127.0.0.1:35505 in 184ms inbound=in domain=""
+  +4.687s dial         B  conn=91   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +4.933s dial         B  conn=94   tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+  +5.054s dial         B  conn=95   tcp 127.0.0.1:35505 in 184ms inbound=in domain=""
+  +5.246s dial         B  conn=97   tcp 127.0.0.1:35505 in 193ms inbound=in domain=""
+  +5.488s dial         B  conn=99   tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +5.502s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.501s
+  +5.731s dial         B  conn=103  tcp 127.0.0.1:35505 in 244ms inbound=in domain=""
+  +5.851s dial         B  conn=104  tcp 127.0.0.1:35505 in 182ms inbound=in domain=""
+  +6.093s dial         B  conn=106  tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+  +6.333s dial         B  conn=109  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +6.453s dial         B  conn=110  tcp 127.0.0.1:35505 in 179ms inbound=in domain=""
+  +6.692s dial         B  conn=112  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +6.934s dial         B  conn=115  tcp 127.0.0.1:35505 in 242ms inbound=in domain=""
+  +7.056s dial         B  conn=116  tcp 127.0.0.1:35505 in 183ms inbound=in domain=""
+  +7.102s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.501s
+  +7.252s dial         B  conn=119  tcp 127.0.0.1:35505 in 197ms inbound=in domain=""
+  +7.499s dial         B  conn=121  tcp 127.0.0.1:35505 in 248ms inbound=in domain=""
+  +7.739s dial         B  conn=124  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +7.928s dial         B  conn=126  tcp 127.0.0.1:35505 in 251ms inbound=in domain=""
+  +8.049s dial         B  conn=127  tcp 127.0.0.1:35505 in 184ms inbound=in domain=""
+  +8.285s dial         B  conn=129  tcp 127.0.0.1:35505 in 236ms inbound=in domain=""
+  +8.531s dial         B  conn=132  tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+  +8.661s dial         B  conn=133  tcp 127.0.0.1:35505 in 193ms inbound=in domain=""
+  +8.701s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.5s
+  +8.844s dial         B  conn=136  tcp 127.0.0.1:35505 in 183ms inbound=in domain=""
+  +9.083s dial         B  conn=138  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+  +9.261s dial         B  conn=140  tcp 127.0.0.1:35505 in 179ms inbound=in domain=""
+  +9.500s dial         B  conn=142  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+  +9.739s dial         B  conn=145  tcp 127.0.0.1:35505 in 239ms inbound=in domain=""
+  +9.862s dial         B  conn=146  tcp 127.0.0.1:35505 in 182ms inbound=in domain=""
+ +10.045s dial         B  conn=148  tcp 127.0.0.1:35505 in 184ms inbound=in domain=""
+ +10.284s dial         B  conn=150  tcp 127.0.0.1:35505 in 240ms inbound=in domain=""
+ +10.301s probe        A  conn=0    probe connect (limit 1.5s): dial: context deadline exceeded, 0 bytes in 1.501s
+ +10.524s dial         B  conn=154  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+ +10.646s probe        A  conn=0    ok, 131072 bytes in 246ms
+ +10.647s dial         B  conn=155  tcp 127.0.0.1:35505 in 183ms inbound=in domain=""
+ +10.646s transition   A  conn=0    failed -> recovering: probe succeeded
+ +10.899s dial         B  conn=157  tcp 127.0.0.1:35505 in 254ms inbound=in domain=""
+ +11.139s dial         B  conn=160  tcp 127.0.0.1:35505 in 241ms inbound=in domain=""
+ +11.258s dial         B  conn=161  tcp 127.0.0.1:35505 in 179ms inbound=in domain=""
+ +11.446s dial         B  conn=164  tcp 127.0.0.1:35505 in 189ms inbound=in domain=""
+ +11.691s probe        A  conn=0    ok, 131072 bytes in 290ms
+ +11.692s dial         B  conn=166  tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+ +11.933s dial         B  conn=169  tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+ +12.052s dial         B  conn=170  tcp 127.0.0.1:35505 in 178ms inbound=in domain=""
+ +12.294s dial         B  conn=172  tcp 127.0.0.1:35505 in 243ms inbound=in domain=""
+ +12.540s dial         B  conn=176  tcp 127.0.0.1:35505 in 247ms inbound=in domain=""
+ +12.659s probe        A  conn=0    ok, 131072 bytes in 258ms
+ +12.659s dial         B  conn=177  tcp 127.0.0.1:35505 in 181ms inbound=in domain=""
+ +12.848s dial         B  conn=179  tcp 127.0.0.1:35505 in 190ms inbound=in domain=""
+ +13.085s dial         B  conn=181  tcp 127.0.0.1:35505 in 238ms inbound=in domain=""
+ +13.266s dial         B  conn=183  tcp 127.0.0.1:35505 in 181ms inbound=in domain=""
+meter: 07:26:25.745 interactive #1 ended: unexpected EOF
+meter: 07:26:25.745 download #1 ended: unexpected EOF

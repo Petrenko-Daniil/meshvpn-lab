@@ -1,0 +1,24 @@
+07:23:39.217567 bench: target 127.0.0.1:33969, reality target 127.0.0.1:43557, xray A:37821 B:46659 C:45675, userns=true
+07:23:55.224277 blackhole #0 suspect=2s failed=never closed=never firstBackup=never shortGap=10.2s longGap=10.1s interGap=12.16s shortFail=49/50 reconnects=2 
+07:23:55.224283           tcp_info at detection: {unacked=0 retr=0 last_ack=700ms last_rx=700ms rtt=9µs} {unacked=0 retr=0 last_ack=729ms last_rx=729ms rtt=28µs} {unacked=0 retr=0 last_ack=98ms last_rx=898ms rtt=3.446ms} ...(6 sockets)
+07:24:11.229974 blackhole #1 suspect=2s failed=never closed=never firstBackup=never shortGap=10.2s longGap=10.1s interGap=12.16s shortFail=49/50 reconnects=2 
+07:24:11.229979           tcp_info at detection: {unacked=0 retr=0 last_ack=700ms last_rx=700ms rtt=9µs} {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=22µs} {unacked=0 retr=0 last_ack=99ms last_rx=898ms rtt=3.465ms} ...(6 sockets)
+07:24:27.235255 freeze    #0 suspect=never failed=never closed=never firstBackup=never shortGap=200ms longGap=13.03s interGap=8.05s shortFail=0/51 reconnects=1 
+07:24:27.235262           tcp_info at detection: {unacked=0 retr=0 last_ack=728ms last_rx=728ms rtt=25µs} {unacked=0 retr=0 last_ack=98ms last_rx=898ms rtt=3.531ms}
+07:24:43.241135 freeze    #1 suspect=never failed=never closed=never firstBackup=never shortGap=200ms longGap=13.03s interGap=8.05s shortFail=0/50 reconnects=1 
+07:24:43.241150           tcp_info at detection: {unacked=0 retr=0 last_ack=730ms last_rx=730ms rtt=22µs} {unacked=0 retr=0 last_ack=100ms last_rx=899ms rtt=3.525ms}
+07:24:59.247367 reset     #0 suspect=0s failed=never closed=never firstBackup=never shortGap=10.4s longGap=10.04s interGap=10.21s shortFail=51/51 reconnects=196 
+07:25:15.253215 reset     #1 suspect=0s failed=never closed=never firstBackup=never shortGap=10.4s longGap=10.05s interGap=10.22s shortFail=51/51 reconnects=196 
+07:25:31.270162 drop      #0 suspect=2.2s failed=never closed=never firstBackup=never shortGap=10.05s longGap=10.1s interGap=10.1s shortFail=44/50 reconnects=2 
+07:25:31.270173           tcp_info at detection: {unacked=1 retr=2 last_ack=701ms last_rx=701ms rtt=153µs} {unacked=0 retr=0 last_ack=701ms last_rx=701ms rtt=19µs}
+07:25:47.290600 drop      #1 suspect=2.2s failed=never closed=never firstBackup=never shortGap=10.23s longGap=10.11s interGap=10.11s shortFail=45/51 reconnects=2 
+07:25:47.290606           tcp_info at detection: {unacked=1 retr=3 last_ack=701ms last_rx=701ms rtt=9µs} {unacked=0 retr=0 last_ack=701ms last_rx=701ms rtt=21µs} {unacked=1 retr=2 last_ack=701ms last_rx=701ms rtt=211µs}
+
+## Summary: static (baseline), 2 run(s) per scenario, fault 10s, userns=true
+
+| scenario | detect (suspect) p50/max | new conns on backup p50/p95/max | short gap p50/p95/max | long gap p50/max | interactive gap p50/max | close conns p50 | short fails |
+|---|---|---|---|---|---|---|---|
+| blackhole | 2s / 2s | never / never / never | 10.2s / 10.2s / 10.2s | 10.1s / 10.1s | 12.16s / 12.16s | never | 98/100 |
+| freeze | never / never | never / never / never | 200ms / 200ms / 200ms | 13.03s / 13.03s | 8.05s / 8.05s | never | 0/101 |
+| reset | 0s / 0s | never / never / never | 10.4s / 10.4s / 10.4s | 10.04s / 10.05s | 10.21s / 10.22s | never | 102/102 |
+| drop | 2.2s / 2.2s | never / never / never | 10.05s / 10.23s / 10.23s | 10.1s / 10.11s | 10.1s / 10.11s | never | 89/101 |
