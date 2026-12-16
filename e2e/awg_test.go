@@ -121,6 +121,44 @@ func pinnedTLSClient(serverSignPub ed25519.PublicKey) *http.Client {
 	}
 }
 
+// startExternalTarget serves body on a non-loopback, non-link-local IPv4
+// address of the host and returns its URL, or "" when there is none (as
+// server/engine's egress tests do).
+func startExternalTarget(t *testing.T, body string) string {
+	t.Helper()
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, a := range addrs {
+		ipn, ok := a.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip, ok := netip.AddrFromSlice(ipn.IP)
+		if !ok {
+			continue
+		}
+		ip = ip.Unmap()
+		if !ip.Is4() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		l, err := net.Listen("tcp", netip.AddrPortFrom(ip, 0).String())
+		if err != nil {
+			continue
+		}
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, body)
+		}))
+		_ = srv.Listener.Close()
+		srv.Listener = l
+		srv.Start()
+		t.Cleanup(srv.Close)
+		return srv.URL
+	}
+	return ""
+}
+
 func probeFreeUDPPort(t *testing.T) uint16 {
 	t.Helper()
 	c, err := net.ListenPacket("udp", "127.0.0.1:0")
@@ -318,7 +356,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eng, err := srvengine.NewAdapter(mbSrv, nodeKS)
+	eng, err := srvengine.NewAdapterWithOptions(mbSrv, nodeKS, srvengine.Options{AllowPrivateEgress: true})
 	if err != nil {
 		_ = mbSrv.Close()
 		t.Fatal(err)
@@ -337,7 +375,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err := nd.SyncOnce(ctx); err != nil {
 		t.Fatalf("node SyncOnce: %v", err)
 	}
-	if got := mbSrv.Inbounds(); len(got) != 1 {
+	if got := eng.Server().Inbounds(); len(got) != 1 {
 		t.Fatalf("meshbox inbounds = %v, want the AWG inbound", got)
 	}
 
@@ -379,13 +417,11 @@ func TestEndToEndAWGLease(t *testing.T) {
 		t.Fatalf("AWG credential addresses = %x / %x", vb.Creds.Creds[0].Addr4, vb.Creds.Creds[0].Addr6)
 	}
 
-	// The client reaches an httptest target through the AWG hop. The node
-	// maps its own tunnel address (pool host 1) to loopback.
-	mux := http.NewServeMux()
-	mux.HandleFunc("/hello", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "hello-over-awg-lease") })
-	target := httptest.NewServer(mux)
-	t.Cleanup(target.Close)
-	_, httpPort, _ := net.SplitHostPort(target.Listener.Addr().String())
+	// The client reaches an httptest target through the AWG hop. The node's
+	// egress guard rejects loopback and node addresses, so the "internet" is
+	// a non-loopback address of the host (private ranges are opened with
+	// AllowPrivateEgress).
+	targetURL := startExternalTarget(t, "hello-over-awg-lease")
 	cfg, err := pathconf.FromBundle(vb.Bundle.View, vb.Creds, nowHLC)
 	if err != nil {
 		t.Fatalf("pathconf.FromBundle: %v", err)
@@ -414,9 +450,13 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err := cli.Start(); err != nil {
 		t.Fatalf("engine.Start: %v", err)
 	}
+	if targetURL == "" {
+		t.Log("no non-loopback IPv4 address: HTTP over AWG skipped")
+		return
+	}
 	proxyURL, _ := url.Parse("http://" + cli.ProxyAddr())
 	httpCli := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}, Timeout: 10 * time.Second}
-	got, err := httpCli.Get("http://" + net.JoinHostPort("10.77.0.1", httpPort) + "/hello")
+	got, err := httpCli.Get(targetURL + "/hello")
 	if err != nil {
 		t.Fatalf("HTTP GET over AWG: %v", err)
 	}
@@ -425,7 +465,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if got.StatusCode != http.StatusOK || string(gotBody) != "hello-over-awg-lease" {
 		t.Fatalf("HTTP over AWG = %d %q", got.StatusCode, gotBody)
 	}
-	if len(mbSrv.Sessions()) == 0 {
+	if len(eng.Server().Sessions()) == 0 {
 		t.Fatal("meshbox recorded no AWG session")
 	}
 }
