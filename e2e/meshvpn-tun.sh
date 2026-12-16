@@ -26,7 +26,10 @@
 #
 # Env: MESHVPN_BIN (default bin/meshvpn next to lab/), E2E_FIXTURE,
 # E2E_SERVER, E2E_CLIENT_JSON as in meshvpn-client.sh; E2E_BULK_URL,
-# E2E_PING_URL (public URLs fetched through the tunnel).
+# E2E_PING_URL (public URLs fetched through the tunnel); E2E_PATHS (a ready
+# paths.json instead of fixture-config), E2E_EXIT_IP (expected egress, default
+# the fixture public_addr), E2E_BLOCKED_PREFIX (path id prefix of the blocked
+# TCP entry, default reality).
 # Exit: 0 all checks passed, 1 a check failed, 2 setup error.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,7 +68,8 @@ check() { # name, condition result (0 = ok)
 
 # --- paths ---------------------------------------------------------------------
 eval "$(python3 "$here/fixture/fixture.py" "$fixture" env "$server")"
-"$bin" fixture-config "$client_json" --sni "$REALITY_SNI" >"$work/paths.json"
+if [[ -n "${E2E_PATHS:-}" ]]; then cp "$E2E_PATHS" "$work/paths.json"
+else "$bin" fixture-config "$client_json" --sni "$REALITY_SNI" >"$work/paths.json"; fi
 chmod 600 "$work/paths.json"
 # Entry endpoints as leakcheck --allow arguments, and the TCP entry to block.
 mapfile -t allow < <(python3 - "$work/paths.json" <<'PY'
@@ -73,12 +77,16 @@ import json, sys
 seen = set()
 for p in json.load(open(sys.argv[1]))["paths"]:
     o = p["outbound"]
-    proto = "udp" if o["type"] in ("hysteria", "hysteria2", "tuic") else "tcp"
-    a = o["server"]
-    a = f"[{a}]" if ":" in a else a
-    e = f"{a}:{o['server_port']}/{proto}"
-    if e not in seen:
-        seen.add(e); print(e)
+    if o["type"] == "wireguard":  # AWG / WireGuard endpoint: peers carry the address
+        eps = [(q["address"], q["port"], "udp") for q in o.get("peers", [])]
+    else:
+        proto = "udp" if o["type"] in ("hysteria", "hysteria2", "tuic") else "tcp"
+        eps = [(o["server"], o["server_port"], proto)]
+    for a, port, proto in eps:
+        a = f"[{a}]" if ":" in a else a
+        e = f"{a}:{port}/{proto}"
+        if e not in seen:
+            seen.add(e); print(e)
 PY
 )
 [[ ${#allow[@]} -gt 0 ]] || die "no endpoints in paths"
@@ -86,6 +94,8 @@ block=""
 for e in "${allow[@]}"; do [[ "$e" == */tcp && "$e" != \[* ]] && { block="${e%/tcp}"; break; }; done
 [[ -n "$block" ]] || die "no IPv4 TCP entry to block"
 block_addr="${block%:*}" block_port="${block##*:}"
+# Path ids of the blocked entry start with this prefix (fixture ids: reality*).
+blocked_prefix="${E2E_BLOCKED_PREFIX:-reality}"
 # Private subnets of this host, the same set `up --lan auto` allows.
 mapfile -t lan < <(ip -4 -o addr show | awk -v t="$tun" '$2 != "lo" && $2 != t {print $4}' |
   python3 -c '
@@ -154,7 +164,7 @@ r="$(fetch "$ping_url" || true)"; say "ping url: $r"; check "steady: HTTPS throu
 # caching resolver whose connections are just moving into the tunnel.
 r="$(fetch "$bulk_url" 60 || fetch "$bulk_url" 60 || true)"; say "bulk: $r"; check "steady: bulk download" "$([[ "$r" == 200* ]]; echo $?)"
 exit_ip="$(curl -sS --max-time 8 https://api.ipify.org || true)"
-check "steady: egress address is the fixture server's" "$([[ -n "$exit_ip" && "$exit_ip" == "$PUBLIC_ADDR" ]]; echo $?)"
+check "steady: egress address is the fixture server's" "$([[ -n "$exit_ip" && "$exit_ip" == "${E2E_EXIT_IP:-$PUBLIC_ADDR}" ]]; echo $?)"
 for ns in "$lan_dns" 9.9.9.9; do
   a="$(dig +short +time=3 +tries=1 @"$ns" example.com A | head -1 || true)"
   [[ "$ns" == "$lan_dns" ]] && label="LAN gateway" || label="public"
@@ -193,10 +203,11 @@ say "requests during block: ok=$ok failed=$bad first_ok_after=${first_ok:-never}
 grep '"msg":"switch"' "$out/up.log" | cut -c1-220 >"$out/switches.txt" || true
 # The TCP class must have left the blocked (Reality, TCP) entry after the
 # block started and stay off it.
-after="$(python3 - "$out/up.log" "$block_at" <<'PY'
+after="$(python3 - "$out/up.log" "$block_at" "$blocked_prefix" <<'PY'
 import json, sys
 from datetime import datetime
 t0 = datetime.fromisoformat(sys.argv[2][:26])
+prefix = sys.argv[3]
 first, last, at_block = None, None, None
 for line in open(sys.argv[1], errors="replace"):
     if not line.startswith("{"):
@@ -208,15 +219,15 @@ for line in open(sys.argv[1], errors="replace"):
     if t < t0:
         at_block = e["to"]
     last = e["to"]
-    if t >= t0 and first is None and e["from"].startswith("reality"):
+    if t >= t0 and first is None and e["from"].startswith(prefix):
         first = f'{(t - t0).total_seconds():.1f}s {e["from"]} -> {e["to"]} ({e["reason"]})'
-if first is None and at_block and not at_block.startswith("reality"):
+if first is None and at_block and not at_block.startswith(prefix):
     first = f"none needed: tcp was on {at_block} when the block started"
 print(f"{first or 'none'}|{last}")
 PY
 )"
 say "tcp switch after the block: ${after%%|*}; tcp primary at the end: ${after##*|}"
-check "switch: the kernel moved off the blocked entry" "$([[ "${after%%|*}" != none && "${after##*|}" != reality* ]]; echo $?)"
+check "switch: the kernel moved off the blocked entry" "$([[ "${after%%|*}" != none && "${after##*|}" != "$blocked_prefix"* ]]; echo $?)"
 check "switch: traffic continued during the block" "$([[ $ok -ge 15 ]]; echo $?)"
 zero_leaks switch
 sudo nft delete table inet meshvpn_e2e_block
