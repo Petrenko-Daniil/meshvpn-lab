@@ -169,6 +169,7 @@ cell_tun_leak() {
     E2E_FIXTURE="$prep/fixture.yaml" E2E_SERVER="$lead" E2E_PATHS="$prep/all.json" \
       E2E_EXIT_IP="${FIELD_CHAIN_EXIT_IP:-}" E2E_BLOCKED_PREFIX="$lead." MESHVPN_BIN="$bin/meshvpn" \
       timeout 600 flock "$base/.lab.lock" "$base/lab/e2e/meshvpn-tun.sh" --out "$d" >"$d/runner.log" 2>&1 || rc=$?
+    sudo -n chown -R "$(id -u):$(id -g)" "$d" 2>/dev/null   # up writes some files as root
     n="$(grep -c 'CHECK FAIL' "$d/runner.log" 2>/dev/null)"
     row tun-leak "$i" "$([[ $rc == 0 ]] && echo GREEN || { [[ $rc == 1 ]] && echo RED || echo ERROR; })" "" \
       "failed_checks=${n:-?} $(grep -m3 'CHECK FAIL' "$d/runner.log" 2>/dev/null | sed 's/.*CHECK FAIL //' | cut -c1-80 | paste -sd'|')"
