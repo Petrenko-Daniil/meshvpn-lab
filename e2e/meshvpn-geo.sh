@@ -199,7 +199,9 @@ table inet meshvpn_geo_probe {
 	chain postrouting {
 		type filter hook postrouting priority 1001; policy accept;
 		ip daddr $ru_ip oifname "$phys" meta mark $mark counter name "ru_direct"
-		ip daddr $ru_ip oifname != "$phys" counter name "ru_other"
+		# The app's own packets enter the TUN (the split is in the engine,
+		# docs/CLIENT.md §11.6); anything else not on $phys is a wrong path.
+		ip daddr $ru_ip oifname != { "$phys", "$tun" } counter name "ru_other"
 		ip daddr $intl_ip oifname "$tun" counter name "intl_tun"
 		ip daddr $intl_ip oifname != "$tun" counter name "intl_out"
 	}
