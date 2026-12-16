@@ -41,6 +41,7 @@ import (
 	srvengine "meshvpn.local/server/engine"
 	"meshvpn.local/server/keys"
 	srvnode "meshvpn.local/server/node"
+	"meshvpn.local/server/probesink"
 )
 
 // Setup helpers duplicated from server/e2e_test.go (kept local so lab does
@@ -254,8 +255,13 @@ func TestEndToEndAWGLease(t *testing.T) {
 	peer := func(p *keys.PublicInfo, u string) config.AuthorityPeer {
 		return config.AuthorityPeer{NodeID: p.NodeID, URL: u, SignKey: p.SignKey}
 	}
+	// The probe sink convention: loopback address, as in the field (issue
+	// #22). Over AWG the client must reach it at the exit's overlay address.
+	sinkPort := probeFreeTCPPort(t)
+	sink := &bundle.ProbeSink{Address: []byte{127, 0, 0, 1}, Port: sinkPort}
 	startAuth := func(ks *keys.KeySet, port uint16, peers ...config.AuthorityPeer) *authority.Server {
 		s, err := authority.NewServer(authority.ServerConfig{
+			Compiler:  &authority.DefaultCompiler{Rand: rnd, ProbeSink: sink},
 			NetworkID: netID, AuthorityID: ks.NodeID, SignKey: ks.SignKey, IssuerKey: *ks.IssuerKey,
 			ListenAddr: "127.0.0.1:" + strconv.Itoa(int(port)), Peers: peers, SyncInterval: time.Hour,
 			Store: sync.NewMemStore(), Clock: clk, Rand: rnd, Secrets: sec, LeaseInterval: -1,
@@ -356,7 +362,19 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eng, err := srvengine.NewAdapterWithOptions(mbSrv, nodeKS, srvengine.Options{AllowPrivateEgress: true})
+	sinkAddr := netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), sinkPort)
+	sinkSrv := probesink.NewServer(probesink.NewHandler(nil))
+	if err := sinkSrv.Start(sinkAddr.String(), nil); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sinkSrv.Close() })
+	ov, err := (&config.OverlayConfig{Nodes: []config.OverlayNodeConfig{
+		{NodeID: nodePub.NodeID, PublicKey: nodePub.OverlayPublic, ListenPort: probeFreeUDPPort(t)},
+	}}).Compile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng, err := srvengine.NewAdapterWithOptions(mbSrv, nodeKS, srvengine.Options{AllowPrivateEgress: true, ProbeSinkTarget: sinkAddr})
 	if err != nil {
 		_ = mbSrv.Close()
 		t.Fatal(err)
@@ -365,7 +383,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	nd, err := srvnode.NewDaemon(srvnode.Config{
 		NetworkID: netID, NodeID: nodeKS.NodeID, SignKey: nodeKS.SignKey, BoxKey: nodeKS.BoxKey,
 		Authorities: []config.AuthorityPeer{peer(a1Pub, url1), peer(a2Pub, url2)},
-		Engine:      eng, Compiler: &srvnode.DefaultCompiler{}, Clock: clk, Rand: rnd,
+		Engine:      eng, Compiler: &srvnode.DefaultCompiler{Overlay: ov, ProbeSink: sink}, Clock: clk, Rand: rnd,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -375,8 +393,8 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err := nd.SyncOnce(ctx); err != nil {
 		t.Fatalf("node SyncOnce: %v", err)
 	}
-	if got := eng.Server().Inbounds(); len(got) != 1 {
-		t.Fatalf("meshbox inbounds = %v, want the AWG inbound", got)
+	if got := eng.Server().Inbounds(); len(got) != 2 {
+		t.Fatalf("meshbox inbounds = %v, want the AWG inbound and the overlay", got)
 	}
 
 	// The device bundle from A2 carries the leased addresses.
@@ -429,6 +447,12 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if len(cfg.Paths) != 1 || cfg.Paths[0].Transport != pathconf.TrAWG {
 		t.Fatalf("pathconf paths = %+v, want one awg path", cfg.Paths)
 	}
+	// A loopback sink is unreachable through the AWG tunnel: the awg path
+	// probes the exit's overlay address (spec/bundle §4.2.1, issue #22).
+	sinkURL := "http://" + net.JoinHostPort("100.64.0.10", strconv.Itoa(int(sinkPort)))
+	if got := cfg.ProbeTargetOf(cfg.Paths[0].ID); got != "100.64.0.10:"+strconv.Itoa(int(sinkPort)) {
+		t.Fatalf("awg probe target = %q, want the exit overlay address", got)
+	}
 	spec := cfg.Candidates()[0].Spec
 	cli, err := engine.New(engine.Config{
 		Decider:     fixedDecider{d: path.Decision{Path: spec.ID, Reason: path.ReasonPrimary}},
@@ -450,12 +474,21 @@ func TestEndToEndAWGLease(t *testing.T) {
 	if err := cli.Start(); err != nil {
 		t.Fatalf("engine.Start: %v", err)
 	}
+	proxyURL, _ := url.Parse("http://" + cli.ProxyAddr())
+	httpCli := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}, Timeout: 10 * time.Second}
+	// The probe sink answers over AWG.
+	probe, err := httpCli.Get(sinkURL + "/generate_204")
+	if err != nil {
+		t.Fatalf("probe sink over AWG: %v", err)
+	}
+	_ = probe.Body.Close()
+	if probe.StatusCode != http.StatusNoContent {
+		t.Fatalf("probe sink over AWG = %d, want 204", probe.StatusCode)
+	}
 	if targetURL == "" {
 		t.Log("no non-loopback IPv4 address: HTTP over AWG skipped")
 		return
 	}
-	proxyURL, _ := url.Parse("http://" + cli.ProxyAddr())
-	httpCli := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}, Timeout: 10 * time.Second}
 	got, err := httpCli.Get(targetURL + "/hello")
 	if err != nil {
 		t.Fatalf("HTTP GET over AWG: %v", err)
