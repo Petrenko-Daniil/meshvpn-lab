@@ -34,6 +34,7 @@ import (
 	"meshvpn.local/core/hlc"
 	"meshvpn.local/core/meshctl"
 	"meshvpn.local/core/path"
+	"meshvpn.local/core/pop"
 	"meshvpn.local/core/sync"
 	"meshvpn.local/engine/meshbox"
 	"meshvpn.local/server/authority"
@@ -397,14 +398,44 @@ func TestEndToEndAWGLease(t *testing.T) {
 		t.Fatalf("meshbox inbounds = %v, want the AWG inbound and the overlay", got)
 	}
 
-	// The device bundle from A2 carries the leased addresses.
+	// The device bundle from A2 carries the leased addresses (ADR-0036 PoP + SealedView).
 	_, bTok, err := sync.BundleToken(sec.SubSecret[:], userID, devID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	a2SignPK := a2KS.SignKey.Public()
-	gbReq := &sync.GetBundleRequest{Version: sync.ProtocolVersion, NetworkID: netID[:],
-		Audience: sync.Audience{Kind: sync.AudienceDevice, ID: devID}}
+	devHTTP := pinnedTLSClient(ed25519.PublicKey(a2SignPK[:]))
+	chRaw, err := (&sync.GetBundleChallengeRequest{
+		Version: sync.ProtocolVersion, NetworkID: netID[:], DeviceID: devID,
+	}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chHTTPReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, url2+sync.PathGetBundleChallenge, bytes.NewReader(chRaw))
+	chHTTPReq.Header.Set("Content-Type", "application/cbor")
+	chHTTPReq.Header.Set("Authorization", "Bearer "+bTok)
+	chHTTPResp, err := devHTTP.Do(chHTTPReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chBody, _ := io.ReadAll(chHTTPResp.Body)
+	_ = chHTTPResp.Body.Close()
+	chResp, err := sync.DecodeGetBundleChallengeResponse(chBody)
+	if chHTTPResp.StatusCode != http.StatusOK || err != nil {
+		t.Fatalf("device GetBundleChallenge = %d %+v %v", chHTTPResp.StatusCode, chResp, err)
+	}
+	proof, err := pop.BuildProof(devBoxPriv[:], chResp.Box, chResp.ChallengeID, chResp.ExpiresAt, pop.RequestBinding{
+		NetworkID: netID[:], AudienceKind: sync.AudienceDevice, AudienceID: devID,
+	})
+	if err != nil {
+		t.Fatalf("pop.BuildProof: %v", err)
+	}
+	gbReq := &sync.GetBundleRequest{
+		Version:   sync.ProtocolVersion,
+		NetworkID: netID[:],
+		Audience:  sync.Audience{Kind: sync.AudienceDevice, ID: devID},
+		Pop:       &sync.BundlePop{ChallengeID: chResp.ChallengeID, Proof: proof[:]},
+	}
 	rawReq, err := gbReq.Encode()
 	if err != nil {
 		t.Fatal(err)
@@ -412,7 +443,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	httpReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, url2+sync.PathGetBundle, bytes.NewReader(rawReq))
 	httpReq.Header.Set("Content-Type", "application/cbor")
 	httpReq.Header.Set("Authorization", "Bearer "+bTok)
-	resp, err := pinnedTLSClient(ed25519.PublicKey(a2SignPK[:])).Do(httpReq)
+	resp, err := devHTTP.Do(httpReq)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -440,7 +471,7 @@ func TestEndToEndAWGLease(t *testing.T) {
 	// a non-loopback address of the host (private ranges are opened with
 	// AllowPrivateEgress).
 	targetURL := startExternalTarget(t, "hello-over-awg-lease")
-	cfg, err := pathconf.FromBundle(vb.Bundle.View, vb.Creds, nowHLC)
+	cfg, err := pathconf.FromBundle(vb.View, vb.Creds, nowHLC)
 	if err != nil {
 		t.Fatalf("pathconf.FromBundle: %v", err)
 	}
