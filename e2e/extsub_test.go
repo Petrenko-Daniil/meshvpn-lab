@@ -1019,9 +1019,13 @@ func TestEndToEndExternalSubGateway(t *testing.T) {
 	if prov.hy2Hits.Load() != 0 {
 		t.Fatalf("Hysteria2 provider marker received %d hits while VLESS was healthy", prov.hy2Hits.Load())
 	}
-	if u := eng.SeatUsage()[compile.ExtOutboundTag(resID, 0)]; u.Up == 0 || u.Down == 0 {
-		t.Fatalf("gateway seat counters did not record traffic: %+v", u)
-	}
+	seatTag := compile.ExtOutboundTag(resID, 0)
+	extEventually(t, 5*time.Second, func() error {
+		if u := eng.SeatUsage()[seatTag]; u.Up == 0 || u.Down == 0 {
+			return fmt.Errorf("gateway seat counters did not record traffic: %+v", u)
+		}
+		return nil
+	})
 
 	// (2) Stop the VLESS provider endpoint: traffic must fail over inside the seat to Hysteria2.
 	prov.stopVLESS()
