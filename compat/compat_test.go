@@ -47,6 +47,7 @@ const (
 	pinnedXrayVersion     = "v26.11.9"
 	pinnedSingBoxVersion  = "v1.14.9"
 	pinnedHysteriaVersion = "v2.14.1"
+	pinnedMihomoVersion   = "v1.19.35"
 )
 
 func TestCompatMatrix(t *testing.T) {
@@ -81,7 +82,7 @@ func TestCompatMatrix(t *testing.T) {
 	xrayBin := resolveCoreBinary("MESHVPN_XRAY", "xray-"+pinnedXrayVersion, "xray")
 	sbBin := resolveCoreBinary("MESHVPN_SINGBOX", "sing-box-"+pinnedSingBoxVersion, "sing-box")
 	hy2Bin := resolveCoreBinary("MESHVPN_HYSTERIA", "hysteria-"+pinnedHysteriaVersion, "hysteria")
-	mihomoBin := resolveCoreBinary("MESHVPN_MIHOMO", "mihomo", "mihomo")
+	mihomoBin := resolveCoreBinary("MESHVPN_MIHOMO", "mihomo-"+pinnedMihomoVersion, "mihomo")
 
 	if xrayBin == "" && sbBin == "" && hy2Bin == "" && mihomoBin == "" {
 		t.Skip("no cached third-party core binaries found; run lab/compat/fetch-*.sh or `make test-compat`")
@@ -210,17 +211,14 @@ func TestCompatMatrix(t *testing.T) {
 	if mihomoBin == "" {
 		record(compat.MatrixResult{
 			Core: "mihomo", Transport: "all", Format: "clash",
-			Status: compat.StatusSkipped, Reason: "mihomo binary unavailable (set MESHVPN_MIHOMO; no fetcher in repo)",
+			Status: compat.StatusSkipped, Reason: "mihomo binary unavailable (run lab/compat/fetch-mihomo.sh or set MESHVPN_MIHOMO)",
 		}, false)
 	} else {
 		record(runMihomoCheck(t, mihomoBin, env.sub.Clash), true)
 	}
 
 	// 5. AmneziaWG .conf (format=awg).
-	record(compat.MatrixResult{
-		Core: "amneziawg", Transport: "awg", Format: "awg",
-		Status: compat.StatusSkipped, Reason: "no unprivileged awg config validator or amneziawg-go fetcher in repo (awg-quick strip invokes sudo)",
-	}, false)
+	record(runAWGSetconfCell(t, env.sub.AWG), true)
 
 	reportDir := os.Getenv("MESHVPN_COMPAT_REPORT_DIR")
 	if reportDir == "" {
@@ -733,6 +731,28 @@ func runXrayProfileCell(t *testing.T, bin string, rawProfile []byte, ob compat.X
 		Status: compat.StatusPass, Reason: "HTTP GET through SOCKS5 returned 200 compat-ok",
 		DurationMS: time.Since(start).Milliseconds(),
 	}
+}
+
+// runAWGSetconfCell loads the first AWG subscription config (format=awg is
+// single-config) into the kernel amneziawg module inside an unprivileged
+// namespace. Without the module the cell is reported as skipped, not failed.
+func runAWGSetconfCell(t *testing.T, awgs []compile.AWGConfig) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	res := compat.MatrixResult{Core: "amneziawg", Transport: "awg", Format: "awg"}
+	if len(awgs) == 0 {
+		// The live compat node is built without an AWG entry; the config is
+		// checked in TestSubscriptionFormats/awg/check instead.
+		res.Status, res.Reason = compat.StatusSkipped, "live compat node has no AWG entry (see TestSubscriptionFormats/awg/check)"
+	} else if err := runAWGSetconfCheck(t, []byte(awgs[0].Conf)); err == nil {
+		res.Status, res.Reason = compat.StatusPass, "wg-quick-stripped Subscription.AWG loaded by `awg setconf` in an unprivileged netns"
+	} else if errors.Is(err, errAWGCheckUnavailable) {
+		res.Status, res.Reason = compat.StatusSkipped, err.Error()
+	} else {
+		res.Status, res.Reason = compat.StatusFail, err.Error()
+	}
+	res.DurationMS = time.Since(start).Milliseconds()
+	return res
 }
 
 func runMihomoCheck(t *testing.T, bin string, rawClash []byte) compat.MatrixResult {

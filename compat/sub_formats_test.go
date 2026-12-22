@@ -2,9 +2,11 @@ package compat_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -15,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"meshvpn.local/core/bundle"
 	"meshvpn.local/core/compile"
@@ -271,7 +274,13 @@ func TestSubscriptionFormats(t *testing.T) {
 	})
 
 	t.Run("clash/check", func(t *testing.T) {
-		t.Skip("no clash/mihomo binary fetcher configured in lab/compat; validated structurally only")
+		mihomoBin := resolveCoreBinary("MESHVPN_MIHOMO", "mihomo-"+pinnedMihomoVersion, "mihomo")
+		if mihomoBin == "" {
+			t.Skip("mihomo binary unavailable (run lab/compat/fetch-mihomo.sh or set MESHVPN_MIHOMO)")
+		}
+		if res := runMihomoCheck(t, mihomoBin, rendered["clash"]); res.Status != compat.StatusPass {
+			t.Fatalf("mihomo -t rejected rendered clash profile: %s", res.Reason)
+		}
 	})
 
 	t.Run("awg/structural", func(t *testing.T) {
@@ -279,7 +288,12 @@ func TestSubscriptionFormats(t *testing.T) {
 	})
 
 	t.Run("awg/check", func(t *testing.T) {
-		t.Skip("no awg binary fetcher configured in lab/compat; validated structurally only")
+		if err := runAWGSetconfCheck(t, rendered["awg"]); err != nil {
+			if errors.Is(err, errAWGCheckUnavailable) {
+				t.Skipf("unprivileged AmneziaWG load unavailable: %v", err)
+			}
+			t.Fatalf("awg setconf rejected rendered awg config: %v", err)
+		}
 	})
 }
 
@@ -994,6 +1008,71 @@ func validateAWGStructural(t *testing.T, raw []byte, expectObfs bool) {
 	if ka, err := strconv.Atoi(peer["PersistentKeepalive"]); err != nil || ka <= 0 {
 		t.Errorf("awg invalid PersistentKeepalive %q", peer["PersistentKeepalive"])
 	}
+}
+
+// errAWGCheckUnavailable marks an environment that cannot load an AmneziaWG
+// interface without privileges (no unshare, ip, awg, or amneziawg module).
+var errAWGCheckUnavailable = errors.New("no unprivileged AmneziaWG interface support")
+
+// wgQuickOnlyKeys are wg-quick directives that `awg setconf` does not accept;
+// awg-quick strips them with sudo, so the check removes them itself.
+var wgQuickOnlyKeys = map[string]bool{
+	"address": true, "dns": true, "mtu": true, "table": true, "saveconfig": true,
+	"preup": true, "postup": true, "predown": true, "postdown": true,
+}
+
+// stripWGQuickKeys returns the config without wg-quick-only lines, leaving the
+// content `awg setconf` consumes unchanged.
+func stripWGQuickKeys(raw []byte) []byte {
+	var out bytes.Buffer
+	for _, line := range strings.Split(string(raw), "\n") {
+		if k, _, ok := strings.Cut(line, "="); ok && wgQuickOnlyKeys[strings.ToLower(strings.TrimSpace(k))] {
+			continue
+		}
+		out.WriteString(line)
+		out.WriteByte('\n')
+	}
+	return out.Bytes()
+}
+
+// runAWGSetconfCheck loads the wg-quick-stripped config into a fresh
+// amneziawg interface inside an unprivileged user and network namespace, so
+// the real `awg setconf` parser runs without sudo or host network changes.
+func runAWGSetconfCheck(t *testing.T, raw []byte) error {
+	t.Helper()
+	awgBin := os.Getenv("MESHVPN_AWG")
+	if awgBin == "" {
+		p, err := exec.LookPath("awg")
+		if err != nil {
+			return fmt.Errorf("%w: awg not found", errAWGCheckUnavailable)
+		}
+		awgBin = p
+	}
+	for _, tool := range []string{"unshare", "ip"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			return fmt.Errorf("%w: %s not found", errAWGCheckUnavailable, tool)
+		}
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "awg-stripped.conf")
+	if err := os.WriteFile(cfgPath, stripWGQuickKeys(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const iface = "awgcheck0"
+	const script = `ip link add "$1" type amneziawg || exit 42
+"$3" setconf "$1" "$2"`
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "unshare", "-rn", "sh", "-c", script, "sh", iface, cfgPath, awgBin) //nolint:gosec // fixed argv
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && ee.ExitCode() == 42 {
+			return fmt.Errorf("%w: amneziawg link type: %s", errAWGCheckUnavailable, strings.TrimSpace(string(out)))
+		}
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // --- minimal strict indentation-based YAML parser (stdlib only) ---
