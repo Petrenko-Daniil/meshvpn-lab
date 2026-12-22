@@ -246,6 +246,10 @@ func TestSubscriptionFormats(t *testing.T) {
 		if xrayBin == "" {
 			t.Skip("xray binary unavailable (set MESHVPN_XRAY or MESHVPN_CACHE)")
 		}
+		// The profile routes geoip:private; real clients ship geoip.dat, our fetch script does not.
+		if _, err := os.Stat(filepath.Join(filepath.Dir(xrayBin), "geoip.dat")); err != nil {
+			t.Skip("geoip.dat not found next to the xray binary")
+		}
 		if out, err := runXrayConfigTest(t, xrayBin, "xray.json", rendered["xray"]); err != nil {
 			t.Fatalf("xray run -test rejected rendered xray profile: %v\noutput:\n%s", err, out)
 		}
@@ -300,7 +304,9 @@ func TestSubscriptionFormatEdgeCases(t *testing.T) {
 		if xrayBin == "" {
 			t.Skip("xray binary unavailable (set MESHVPN_XRAY or MESHVPN_CACHE)")
 		}
-		if out, err := runXrayConfigTest(t, xrayBin, "xray-edge.json", raw); err != nil {
+		if _, err := os.Stat(filepath.Join(filepath.Dir(xrayBin), "geoip.dat")); err != nil {
+			t.Log("skipping xray run -test on profile with geoip:private: geoip.dat not found next to the xray binary")
+		} else if out, err := runXrayConfigTest(t, xrayBin, "xray-edge.json", raw); err != nil {
 			t.Errorf("xray run -test rejected edge-case xray profile: %v\noutput:\n%s", err, out)
 		}
 		stripped := stripXrayGeoIPRule(t, raw)
