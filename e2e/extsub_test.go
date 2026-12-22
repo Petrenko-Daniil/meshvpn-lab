@@ -899,11 +899,11 @@ func TestEndToEndExternalSubGateway(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gbResp, err := authCli.GetBundle(ctx, authPin, &sync.GetBundleRequest{
+		gbResp, err := authCli.GetBundleWithPoP(ctx, authPin, &sync.GetBundleRequest{
 			Version:   sync.ProtocolVersion,
 			NetworkID: netID[:],
 			Audience:  sync.Audience{Kind: sync.AudienceDevice, ID: dID},
-		}, tok)
+		}, tok, boxSK[:])
 		if err != nil || gbResp.Status != sync.BundleOK {
 			t.Fatalf("device GetBundle = (%+v, %v)", gbResp, err)
 		}
@@ -914,7 +914,7 @@ func TestEndToEndExternalSubGateway(t *testing.T) {
 		if err != nil {
 			t.Fatalf("bundle.Verify: %v", err)
 		}
-		pc, err := pathconf.FromBundle(vb.Bundle.View, vb.Creds, nowHLC)
+		pc, err := pathconf.FromBundle(vb.View, vb.Creds, nowHLC)
 		if err != nil {
 			t.Fatalf("pathconf.FromBundle: %v", err)
 		}
@@ -939,7 +939,7 @@ func TestEndToEndExternalSubGateway(t *testing.T) {
 
 	// Non-holder bundle must contain zero trace of the gateway seat exit.
 	extRef := compile.ExtExitRef(resID, 0)
-	for _, n := range otherVB.Bundle.View.Nodes {
+	for _, n := range otherVB.View.Nodes {
 		if bytes.Equal(n.Ref, extRef) {
 			t.Fatalf("non-holder view leaked gateway exit node %x", extRef)
 		}
