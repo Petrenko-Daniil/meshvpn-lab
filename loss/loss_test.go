@@ -1,9 +1,12 @@
 //go:build with_utls && with_quic
 
-// Package loss_test measures connect success and goodput of the real client
-// engine against a real meshbox node on loopback, with an in-process lossy relay
-// in front of the node. No tc, no netem, no root. Enabled with MESHVPN_LOSS_BENCH=1;
-// see README.md for the method, the numbers and the limits.
+// Package loss_test runs the real client engine against a real meshbox node on
+// loopback behind an in-process relay. No tc, no netem, no root, no TUN.
+//
+// UDP (Hysteria2) receives per-datagram drops; TCP (VLESS-REALITY) receives
+// new-connection resets only, because TCP segment loss cannot be modeled
+// honestly from a userspace loopback relay. Results for the two transports are
+// NOT comparable. Enabled with MESHVPN_LOSS_BENCH=1; see README.md.
 package loss_test
 
 import (
@@ -84,6 +87,7 @@ var lossTransports = []lossTransport{
 // lossRow is one measured cell.
 type lossRow struct {
 	transport  string
+	udp        bool // true: per-datagram drop; false: new-connection reset only
 	lossPct    int
 	attempts   int
 	successes  int
@@ -131,8 +135,13 @@ func TestLossRecovery(t *testing.T) {
 					row := measureLossLevel(t, ln, tr, pct, true)
 					rows = append(rows, row)
 					med, lo, hi := row.goodput()
-					t.Logf("row %s loss=%d%% connect=%d/%d goodput_med=%.2f min=%.2f max=%.2f runs=%d dropped=%d",
-						tr.name, pct, row.successes, row.attempts, med, lo, hi, len(row.mbpsRuns), row.dropped)
+					if tr.udp {
+						t.Logf("row %s datagram_loss=%d%% connect=%d/%d goodput_med=%.2f min=%.2f max=%.2f runs=%d datagrams_dropped=%d",
+							tr.name, pct, row.successes, row.attempts, med, lo, hi, len(row.mbpsRuns), row.dropped)
+					} else {
+						t.Logf("row %s conn_reset_prob=%d%% connect=%d/%d goodput_med=%.2f min=%.2f max=%.2f runs=%d conns_reset=%d",
+							tr.name, pct, row.successes, row.attempts, med, lo, hi, len(row.mbpsRuns), row.dropped)
+					}
 				})
 			}
 		})
@@ -142,7 +151,30 @@ func TestLossRecovery(t *testing.T) {
 }
 
 func printLossTable(w io.Writer, rows []lossRow) {
-	_, _ = fmt.Fprintln(w, "| transport | loss | connect ok | connect median | bulk | goodput Mbit/s median (min-max, runs) | bulk error | relay drops |")
+	var udpRows, tcpRows []lossRow
+	for _, r := range rows {
+		if r.udp {
+			udpRows = append(udpRows, r)
+		} else {
+			tcpRows = append(tcpRows, r)
+		}
+	}
+	if len(udpRows) > 0 && len(tcpRows) > 0 {
+		_, _ = fmt.Fprintln(w, "NOTE: UDP and TCP tables use different fault models and are NOT comparable.")
+	}
+	if len(udpRows) > 0 {
+		_, _ = fmt.Fprintln(w, "\n### UDP (per-datagram drop at loopback RTT)")
+		printFaultRows(w, udpRows, "datagram loss", "datagrams dropped")
+	}
+	if len(tcpRows) > 0 {
+		_, _ = fmt.Fprintln(w, "\n### TCP (new-connection reset only; NOT stream loss)")
+		printFaultRows(w, tcpRows, "conn reset prob", "conns reset")
+	}
+}
+
+func printFaultRows(w io.Writer, rows []lossRow, rateHeader, countHeader string) {
+	_, _ = fmt.Fprintf(w, "| transport | %s | connect ok | connect median | bulk | goodput Mbit/s median (min-max, runs) | bulk error | %s |\n",
+		rateHeader, countHeader)
 	_, _ = fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|")
 	for _, r := range rows {
 		med := "-"
@@ -161,14 +193,34 @@ func printLossTable(w io.Writer, rows []lossRow) {
 		_, _ = fmt.Fprintf(w, "| %s | %d%% | %d/%d | %s | %d KiB | %s | %s | %d |\n",
 			r.transport, r.lossPct, r.successes, r.attempts, med, r.bulkBytes>>10, gp, errs, r.dropped)
 	}
-
 }
 
-// measureLossLevel runs one client engine through the relay at the given loss
-// level: connect attempts first (fresh connection each), then one bulk download.
+func TestPrintLossTableSeparatesFaultModels(t *testing.T) {
+	var buf bytes.Buffer
+	printLossTable(&buf, []lossRow{
+		{transport: "hysteria2", udp: true, lossPct: 5, attempts: 10, successes: 10, connectMed: 100 * time.Millisecond, bulkBytes: 4 << 20, mbpsRuns: []float64{250}, dropped: 42},
+		{transport: "vless-reality", udp: false, lossPct: 5, attempts: 10, successes: 9, connectMed: 200 * time.Millisecond, bulkBytes: 4 << 20, mbpsRuns: []float64{120}, dropped: 1},
+	})
+	out := buf.Bytes()
+	for _, want := range [][]byte{
+		[]byte("NOT comparable"),
+		[]byte("datagram loss"),
+		[]byte("datagrams dropped"),
+		[]byte("conn reset prob"),
+		[]byte("conns reset"),
+	} {
+		if !bytes.Contains(out, want) {
+			t.Fatalf("table output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+// measureLossLevel runs one client engine through the relay at the given fault
+// rate: connect attempts first (fresh connection each), then bulk downloads.
+// For UDP the relay drops datagrams; for TCP it resets new connections only.
 func measureLossLevel(t *testing.T, ln *lossNet, tr lossTransport, pct int, viaRelay bool) lossRow {
 	t.Helper()
-	row := lossRow{transport: tr.name, lossPct: pct, attempts: lossAttempts, bulkBytes: tr.bulk}
+	row := lossRow{transport: tr.name, udp: tr.udp, lossPct: pct, attempts: lossAttempts, bulkBytes: tr.bulk}
 	if !viaRelay {
 		row.transport = tr.name + " (direct control)"
 	}

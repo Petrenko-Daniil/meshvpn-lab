@@ -14,16 +14,20 @@ import (
 )
 
 // lossRelay is an in-process, loopback-only relay that sits between the client
-// engine and a real meshbox node. It is the only loss source in the benchmark.
+// engine and a real meshbox node. It is the only fault source in the benchmark.
 //
-// UDP mode drops individual datagrams in both directions with the configured
-// probability. The kernel and QUIC then see real packet loss and do their own
-// recovery, so the measured goodput is the transport's behaviour under loss.
+// UDP and TCP modes apply fundamentally different fault models and their
+// benchmark rows are NOT comparable:
 //
-// TCP mode cannot drop bytes: a hole in a TCP stream breaks TLS, and the kernel
-// retransmits lost segments below any userspace relay. Instead it resets a
-// newly accepted connection with the configured probability. This models the
-// connection-level failure of a dial, not per-segment loss inside a stream.
+//   - UDP mode drops individual datagrams in both directions with the configured
+//     probability. The kernel and QUIC see real packet loss and do their own
+//     recovery (though at ~0.1 ms loopback RTT).
+//   - TCP mode cannot drop bytes (a hole in a TCP stream breaks TLS/REALITY
+//     framing, and the kernel retransmits below any userspace relay). It also
+//     deliberately does not fake segment loss with per-MSS relay stalls, which
+//     would omit cwnd collapse, SACK coalescing, dupACKs, RTO backoff, and
+//     ACK/SYN/FIN loss. Instead it resets a newly accepted connection with the
+//     configured probability, measuring dial resets only—not stream loss.
 type lossRelay struct {
 	t        *testing.T
 	udp      bool
