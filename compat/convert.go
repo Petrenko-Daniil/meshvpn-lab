@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -29,6 +30,14 @@ type XrayProfileOutbound struct {
 // core/compile sing-box profile.
 type SingBoxOutbound struct {
 	Tag       string
+	Type      string
+	Transport string
+}
+
+// ClashProxyInfo describes one concrete proxy entry found inside a
+// core/compile Clash / mihomo YAML profile.
+type ClashProxyInfo struct {
+	Name      string
 	Type      string
 	Transport string
 }
@@ -512,4 +521,316 @@ func WithWrongPinSHA256(rawLink string) (string, error) {
 	q.Set("pinSHA256", wrong)
 	u.RawQuery = q.Encode()
 	return u.String(), nil
+}
+
+// ClashProxyList extracts concrete proxy entries from a Clash / mihomo YAML
+// profile emitted by core/compile.Subscribe.
+func ClashProxyList(rawYAML []byte) ([]ClashProxyInfo, error) {
+	lines := strings.Split(string(rawYAML), "\n")
+	var out []ClashProxyInfo
+	inProxies := false
+	var cur *ClashProxyInfo
+	curMode := ""
+	flush := func() {
+		if cur == nil {
+			return
+		}
+		if cur.Transport == "xhttp" && curMode != "" {
+			cur.Transport = "xhttp-" + curMode
+		}
+		out = append(out, *cur)
+		cur = nil
+		curMode = ""
+	}
+	for _, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		if !strings.HasPrefix(raw, " ") {
+			flush()
+			inProxies = trimmed == "proxies:"
+			continue
+		}
+		if !inProxies {
+			continue
+		}
+		if strings.HasPrefix(raw, "  - ") {
+			flush()
+			cur = &ClashProxyInfo{}
+			k, v, ok := splitSimpleYAMLLine(strings.TrimPrefix(raw, "  - "))
+			if ok {
+				applyClashProxyField(cur, &curMode, k, v)
+			}
+			continue
+		}
+		if cur == nil {
+			continue
+		}
+		k, v, ok := splitSimpleYAMLLine(trimmed)
+		if !ok {
+			continue
+		}
+		applyClashProxyField(cur, &curMode, k, v)
+	}
+	flush()
+	if len(out) == 0 {
+		return nil, errors.New("compat: clash profile has no proxies")
+	}
+	return out, nil
+}
+
+func applyClashProxyField(p *ClashProxyInfo, mode *string, k, v string) {
+	switch k {
+	case "name":
+		p.Name = unquoteYAML(v)
+	case "type":
+		p.Type = unquoteYAML(v)
+		switch p.Type {
+		case "hysteria2":
+			p.Transport = "hysteria2"
+		case "wireguard":
+			p.Transport = "awg"
+		}
+	case "network":
+		switch unquoteYAML(v) {
+		case "tcp":
+			p.Transport = "reality-vision"
+		case "xhttp":
+			p.Transport = "xhttp"
+		}
+	case "mode":
+		if p.Transport == "xhttp" {
+			*mode = unquoteYAML(v)
+		}
+	}
+}
+
+func splitSimpleYAMLLine(s string) (key, val string, ok bool) {
+	k, v, found := strings.Cut(s, ":")
+	if !found {
+		return "", "", false
+	}
+	k = strings.TrimSpace(k)
+	v = strings.TrimSpace(v)
+	return k, v, k != ""
+}
+
+func unquoteYAML(v string) string {
+	if strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) {
+		var s string
+		if err := json.Unmarshal([]byte(v), &s); err == nil {
+			return s
+		}
+	}
+	return v
+}
+
+// AdaptClashProfile rewrites a core/compile Clash / mihomo YAML profile to
+// listen on mixedPort and route all traffic directly to targetProxyName.
+func AdaptClashProfile(rawYAML []byte, mixedPort uint16, targetProxyName string) ([]byte, error) {
+	if mixedPort == 0 {
+		return nil, errors.New("compat: mixedPort must be non-zero")
+	}
+	lines := strings.Split(string(rawYAML), "\n")
+	var b strings.Builder
+	inRules := false
+	replacedPort := false
+	replacedRules := false
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(line, " ") && trimmed != "" {
+			if inRules {
+				inRules = false
+			}
+			if strings.HasPrefix(line, "mixed-port:") {
+				fmt.Fprintf(&b, "mixed-port: %d\n", mixedPort)
+				replacedPort = true
+				continue
+			}
+			if trimmed == "rules:" {
+				inRules = true
+				replacedRules = true
+				b.WriteString("rules:\n")
+				if targetProxyName != "" {
+					fmt.Fprintf(&b, "  - MATCH,%s\n", targetProxyName)
+				}
+				continue
+			}
+		}
+		if inRules {
+			continue
+		}
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	if !replacedPort {
+		return nil, errors.New("compat: clash profile missing mixed-port")
+	}
+	if !replacedRules && targetProxyName != "" {
+		fmt.Fprintf(&b, "rules:\n  - MATCH,%s\n", targetProxyName)
+	}
+	return []byte(b.String()), nil
+}
+
+// WithClashWrongFingerprint replaces every hysteria2 fingerprint value in a
+// Clash YAML profile with a mismatched 64-hex digest for negative pinning tests.
+func WithClashWrongFingerprint(rawYAML []byte) ([]byte, error) {
+	lines := strings.Split(string(rawYAML), "\n")
+	replaced := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, "fingerprint:") {
+			continue
+		}
+		prefix := line[:len(line)-len(strings.TrimLeft(line, " "))]
+		_, rawVal, _ := strings.Cut(trimmed, ":")
+		cur := unquoteYAML(strings.TrimSpace(rawVal))
+		wrong := strings.Repeat("0", 64)
+		if strings.EqualFold(cur, wrong) {
+			wrong = strings.Repeat("f", 64)
+		}
+		lines[i] = fmt.Sprintf("%sfingerprint: %q", prefix, wrong)
+		replaced = true
+	}
+	if !replaced {
+		return nil, errors.New("compat: clash profile has no fingerprint")
+	}
+	return []byte(strings.Join(lines, "\n")), nil
+}
+
+// AWGConfToMeshboxConfig parses a wg-quick style AmneziaWG v1.0 .conf emitted
+// by core/compile and renders a userspace meshbox client JSON configuration
+// (mixed inbound on 127.0.0.1:socksPort routed through a system=false
+// wireguard endpoint).
+func AWGConfToMeshboxConfig(rawConf []byte, socksPort uint16) ([]byte, error) {
+	if socksPort == 0 {
+		return nil, errors.New("compat: socksPort must be non-zero")
+	}
+	iface := map[string]string{}
+	peer := map[string]string{}
+	cur := ""
+	for lineNo, rawLine := range strings.Split(string(rawConf), "\n") {
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		switch line {
+		case "[Interface]":
+			cur = "iface"
+			continue
+		case "[Peer]":
+			cur = "peer"
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			return nil, fmt.Errorf("compat: awg line %d: expected key = value, got %q", lineNo+1, line)
+		}
+		k = strings.ToLower(strings.TrimSpace(k))
+		v = strings.TrimSpace(v)
+		switch cur {
+		case "iface":
+			iface[k] = v
+		case "peer":
+			peer[k] = v
+		default:
+			return nil, fmt.Errorf("compat: awg line %d: key %q outside section", lineNo+1, k)
+		}
+	}
+	priv := iface["privatekey"]
+	if priv == "" {
+		return nil, errors.New("compat: awg config missing PrivateKey")
+	}
+	var addrs []string
+	for _, a := range strings.Split(iface["address"], ",") {
+		s := strings.TrimSpace(a)
+		if s == "" {
+			continue
+		}
+		if _, err := netip.ParsePrefix(s); err != nil {
+			return nil, fmt.Errorf("compat: awg invalid Address %q: %w", s, err)
+		}
+		addrs = append(addrs, s)
+	}
+	if len(addrs) == 0 {
+		return nil, errors.New("compat: awg config missing Address")
+	}
+	pub := peer["publickey"]
+	if pub == "" {
+		return nil, errors.New("compat: awg config missing peer PublicKey")
+	}
+	ep, err := netip.ParseAddrPort(peer["endpoint"])
+	if err != nil {
+		return nil, fmt.Errorf("compat: awg invalid Endpoint %q: %w", peer["endpoint"], err)
+	}
+	var allowed []string
+	for _, p := range strings.Split(peer["allowedips"], ",") {
+		s := strings.TrimSpace(p)
+		if s == "" {
+			continue
+		}
+		if _, err := netip.ParsePrefix(s); err != nil {
+			return nil, fmt.Errorf("compat: awg invalid AllowedIPs %q: %w", s, err)
+		}
+		allowed = append(allowed, s)
+	}
+	if len(allowed) == 0 {
+		return nil, errors.New("compat: awg config missing AllowedIPs")
+	}
+	peerObj := map[string]any{
+		"address":     ep.Addr().String(),
+		"port":        ep.Port(),
+		"public_key":  pub,
+		"allowed_ips": allowed,
+	}
+	if ka := peer["persistentkeepalive"]; ka != "" {
+		peerObj["persistent_keepalive_interval"] = ka
+	}
+	endpointObj := map[string]any{
+		"type":        "wireguard",
+		"tag":         "awg-out",
+		"system":      false,
+		"address":     addrs,
+		"private_key": priv,
+		"peers":       []any{peerObj},
+	}
+	if mtuStr := iface["mtu"]; mtuStr != "" {
+		mtu, err := strconv.ParseUint(mtuStr, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("compat: awg invalid MTU %q: %w", mtuStr, err)
+		}
+		endpointObj["mtu"] = uint32(mtu)
+	}
+	for _, k := range []string{"jc", "jmin", "jmax", "s1", "s2"} {
+		if raw, ok := iface[k]; ok && raw != "" {
+			u, err := strconv.ParseUint(raw, 10, 32)
+			if err != nil {
+				return nil, fmt.Errorf("compat: awg invalid %s %q: %w", k, raw, err)
+			}
+			endpointObj[k] = uint32(u)
+		}
+	}
+	for _, k := range []string{"h1", "h2", "h3", "h4"} {
+		if raw, ok := iface[k]; ok && raw != "" {
+			endpointObj[k] = raw
+		}
+	}
+	cfg := map[string]any{
+		"log": map[string]any{"level": "error"},
+		"inbounds": []any{
+			map[string]any{
+				"type":        "mixed",
+				"tag":         "mixed-in",
+				"listen":      "127.0.0.1",
+				"listen_port": socksPort,
+			},
+		},
+		"endpoints": []any{endpointObj},
+		"route": map[string]any{
+			"default_interface": "lo",
+			"final":             "awg-out",
+		},
+	}
+	return json.MarshalIndent(cfg, "", "  ")
 }

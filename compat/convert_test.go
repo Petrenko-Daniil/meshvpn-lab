@@ -223,6 +223,79 @@ func TestConvertersWithCompileSubscribe(t *testing.T) {
 	if _, err := compat.Hy2LinkToConfig(strings.Replace(hy2Link, "/?", "/?insecure=1&", 1), 10804); err == nil {
 		t.Fatal("Hy2LinkToConfig must reject insecure=1")
 	}
+
+	// Verify Clash proxy extraction, adaptation, and wrong fingerprint mutation.
+	cProxies, err := compat.ClashProxyList(sub.Clash)
+	if err != nil {
+		t.Fatalf("ClashProxyList: %v", err)
+	}
+	if len(cProxies) != 3 {
+		t.Fatalf("got %d clash proxies, want 3: %+v", len(cProxies), cProxies)
+	}
+	wantClash := []string{"reality-vision", "xhttp-packet-up", "hysteria2"}
+	for i, want := range wantClash {
+		if cProxies[i].Transport != want {
+			t.Fatalf("clash proxy[%d].Transport = %q, want %q", i, cProxies[i].Transport, want)
+		}
+	}
+	cAdapted, err := compat.AdaptClashProfile(sub.Clash, 17890, cProxies[1].Name)
+	if err != nil {
+		t.Fatalf("AdaptClashProfile: %v", err)
+	}
+	if !strings.Contains(string(cAdapted), "mixed-port: 17890") || !strings.Contains(string(cAdapted), "MATCH,"+cProxies[1].Name) {
+		t.Fatalf("AdaptClashProfile unexpected output:\n%s", cAdapted)
+	}
+	cWrongPin, err := compat.WithClashWrongFingerprint(cAdapted)
+	if err != nil {
+		t.Fatalf("WithClashWrongFingerprint: %v", err)
+	}
+	if !strings.Contains(string(cWrongPin), strings.Repeat("0", 64)) {
+		t.Fatalf("WithClashWrongFingerprint missing zeroed fingerprint:\n%s", cWrongPin)
+	}
+}
+
+func TestAWGConfToMeshboxConfig(t *testing.T) {
+	raw := []byte(`[Interface]
+PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+Address = 10.77.0.2/32, fd00::2/128
+MTU = 1380
+Jc = 4
+Jmin = 40
+Jmax = 70
+S1 = 15
+S2 = 30
+H1 = 11
+H2 = 22
+H3 = 33
+H4 = 44
+
+[Peer]
+PublicKey = BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=
+AllowedIPs = 0.0.0.0/0, ::/0
+Endpoint = 127.0.0.1:51820
+PersistentKeepalive = 25
+`)
+	cfgRaw, err := compat.AWGConfToMeshboxConfig(raw, 10888)
+	if err != nil {
+		t.Fatalf("AWGConfToMeshboxConfig: %v", err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(cfgRaw, &doc); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	eps := doc["endpoints"].([]any)
+	ep := eps[0].(map[string]any)
+	if ep["type"] != "wireguard" || ep["system"] != false || ep["h1"] != "11" {
+		t.Fatalf("unexpected endpoint: %#v", ep)
+	}
+	if int(ep["jc"].(float64)) != 4 || int(ep["mtu"].(float64)) != 1380 {
+		t.Fatalf("unexpected obfs/mtu: %#v", ep)
+	}
+	peers := ep["peers"].([]any)
+	p := peers[0].(map[string]any)
+	if p["address"] != "127.0.0.1" || int(p["port"].(float64)) != 51820 {
+		t.Fatalf("unexpected peer: %#v", p)
+	}
 }
 
 func TestWriteReport(t *testing.T) {

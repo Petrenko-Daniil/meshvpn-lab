@@ -60,14 +60,24 @@ func TestCompatMatrix(t *testing.T) {
 	}
 
 	targetSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/generate_204" {
+		switch r.URL.Path {
+		case "/generate_204":
 			w.WriteHeader(http.StatusNoContent)
-			return
+		case "/hold":
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, "x")
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			<-r.Context().Done()
+		default:
+			_, _ = io.WriteString(w, "compat-ok\n")
 		}
-		_, _ = io.WriteString(w, "compat-ok\n")
 	}))
 	t.Cleanup(targetSrv.Close)
 	targetAddr := netip.MustParseAddrPort(targetSrv.Listener.Addr().String())
+	awgTargetURL := fmt.Sprintf("http://100.64.0.10:%d", targetAddr.Port())
 
 	const realitySNI = "reality.example"
 	camoDest := startRealityCamouflage(t, realitySNI)
@@ -210,15 +220,41 @@ func TestCompatMatrix(t *testing.T) {
 	// 4. Clash / mihomo YAML profile (format=clash).
 	if mihomoBin == "" {
 		record(compat.MatrixResult{
-			Core: "mihomo", Transport: "all", Format: "clash",
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "all", Format: "clash",
 			Status: compat.StatusSkipped, Reason: "mihomo binary unavailable (run lab/compat/fetch-mihomo.sh or set MESHVPN_MIHOMO)",
 		}, false)
 	} else {
 		record(runMihomoCheck(t, mihomoBin, env.sub.Clash), true)
+		cProxies, err := compat.ClashProxyList(env.sub.Clash)
+		if err != nil {
+			record(compat.MatrixResult{
+				Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "parse", Format: "clash",
+				Status: compat.StatusFail, Reason: err.Error(),
+			}, true)
+		} else {
+			var hasHy2 bool
+			for _, p := range cProxies {
+				probeURL := targetSrv.URL
+				if p.Transport == "awg" {
+					probeURL = awgTargetURL
+				}
+				if p.Transport == "hysteria2" {
+					hasHy2 = true
+				}
+				record(runMihomoCell(t, mihomoBin, env.sub.Clash, p, probeURL), true)
+			}
+			if hasHy2 {
+				record(runMihomoWrongPinCell(t, mihomoBin, env.sub.Clash, cProxies, targetSrv.URL), true)
+			}
+		}
 	}
 
 	// 5. AmneziaWG .conf (format=awg).
 	record(runAWGSetconfCell(t, env.sub.AWG), true)
+	record(runAWGUserspaceCell(t, env.sub.AWG, awgTargetURL), true)
+
+	// 6. Revocation and secret rotation (xray and sing-box).
+	runLifecycleChecks(t, xrayBin, sbBin, realitySNI, camoDest, targetSrv.URL, targetAddr.String(), record)
 
 	reportDir := os.Getenv("MESHVPN_COMPAT_REPORT_DIR")
 	if reportDir == "" {
@@ -241,9 +277,55 @@ type compatNodeEnv struct {
 	hy2CertPath string
 	eng         *srvengine.Adapter
 	sub         *compile.Subscription
+	st          *compile.State
+	sec         compile.IssuerSecrets
+	nodeKeys    map[uint64][]byte
+	overlay     *compile.Overlay
+	sink        *bundle.ProbeSink
+	viewIn      compile.ViewInput
+	devID1      []byte
+	devID2      []byte
+	nowSec      int64
+	gen         uint64
 }
 
-func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip.AddrPort) compatNodeEnv {
+func (e *compatNodeEnv) apply(t *testing.T, nowSec int64) error {
+	t.Helper()
+	ns, err := compile.NodeSlots(e.st, e.sec, e.nodeID, nowSec)
+	if err != nil {
+		return err
+	}
+	e.gen++
+	desired, err := compile.DesiredNode(compile.NodeInput{
+		State:      e.st,
+		NodeID:     e.nodeID,
+		Generation: e.gen,
+		Slots:      ns,
+		NodeKeys:   e.nodeKeys,
+		Now:        nowSec,
+		Overlay:    e.overlay,
+		ProbeSink:  e.sink,
+	})
+	if err != nil {
+		return err
+	}
+	return e.eng.Apply(context.Background(), desired)
+}
+
+func (e *compatNodeEnv) subscribe(t *testing.T, devID []byte, nowSec int64) *compile.Subscription {
+	t.Helper()
+	view, devCreds, err := compile.DeviceBundle(e.st, e.sec, devID, e.viewIn, nowSec)
+	if err != nil {
+		t.Fatalf("compile.DeviceBundle: %v", err)
+	}
+	sub, err := compile.Subscribe(view, devCreds)
+	if err != nil {
+		t.Fatalf("compile.Subscribe: %v", err)
+	}
+	return sub
+}
+
+func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip.AddrPort) *compatNodeEnv {
 	t.Helper()
 	keysDir := filepath.Join(t.TempDir(), "node-keys")
 	pub, err := keys.InitKeys(keysDir, keys.InitOptions{Rand: rand.Reader})
@@ -323,21 +405,43 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 	if err != nil {
 		t.Fatalf("decode hy2 spki: %v", err)
 	}
+	awgPubBytes, err := hex.DecodeString(pub.AWGPublic)
+	if err != nil {
+		t.Fatalf("decode awg pub: %v", err)
+	}
+	ovPubBytes, err := hex.DecodeString(pub.OverlayPublic)
+	if err != nil {
+		t.Fatalf("decode overlay pub: %v", err)
+	}
 	shortID := []byte{0x01, 0x02, 0x03, 0x04}
 
 	nowSec := time.Now().Unix()
 	t0 := uint64(nowSec - 60) //nolint:gosec // current Unix timestamp is positive
 	userID := bytes.Repeat([]byte{0xa1}, 16)
+	userID2 := bytes.Repeat([]byte{0xb2}, 16)
 	devID := []byte("compat-device-01")
+	devID2 := []byte("compat-device-02")
 	bucket := []byte("default")
+
+	uid1, err := creds.UID(pseudoSec, nodeID, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid2, err := creds.UID(pseudoSec, nodeID, userID2)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	pVision := freeTCPPort(t)
 	pXHTTPStream := freeTCPPort(t)
 	pXHTTPPacket := freeTCPPort(t)
 	pHy2 := freeUDPPort(t)
+	pAWG := freeUDPPort(t)
+	pOverlay := freeUDPPort(t)
 
 	st := &compile.State{
-		NetworkID: netID[:],
+		NetworkID:     netID[:],
+		OverlayPrefix: netip.MustParsePrefix("100.64.0.0/10"),
 		Profiles: []compile.Profile{
 			{
 				ID:       []byte("p-vision"),
@@ -380,6 +484,13 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 					compile.ParamSNI: bundle.Text("meshvpn-hy2"),
 				},
 			},
+			{
+				ID:       []byte("p-awg"),
+				Protocol: compile.ProtoAWG,
+				Params: map[string]bundle.Scalar{
+					compile.ParamMTU: bundle.Uint(1380),
+				},
+			},
 		},
 		Nodes: []compile.Node{
 			{
@@ -392,16 +503,41 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 					{Ref: []byte("ep-xhttp-su"), Address: netip.MustParseAddr("127.0.0.1"), Port: pXHTTPStream, Profile: []byte("p-xhttp-su"), Bucket: bucket},
 					{Ref: []byte("ep-xhttp-pu"), Address: netip.MustParseAddr("127.0.0.1"), Port: pXHTTPPacket, Profile: []byte("p-xhttp-pu"), Bucket: bucket},
 					{Ref: []byte("ep-hy2"), Address: netip.MustParseAddr("127.0.0.1"), Port: pHy2, Profile: []byte("p-hy2"), Bucket: bucket},
+					{Ref: []byte("ep-awg"), Address: netip.MustParseAddr("127.0.0.1"), Port: pAWG, Profile: []byte("p-awg"), Bucket: bucket},
 				},
 				Reality:   &compile.RealityPub{PublicKey: realityPubBytes, ShortIDs: [][]byte{shortID}},
 				Hysteria2: &compile.Hysteria2Pub{CertSHA256: ks.Hy2CertSHA256[:], PublicKey: hy2SPKIBytes},
+				AWG: &compile.AWGPub{
+					PublicKey: awgPubBytes,
+					Pool4:     netip.MustParsePrefix("10.77.0.0/16"),
+					Pool6:     netip.MustParsePrefix("fd6d:6573:6876::/64"),
+					Obfs: map[string]bundle.Scalar{
+						"jc": bundle.Uint(4), "jmin": bundle.Uint(40), "jmax": bundle.Uint(70),
+						"s1": bundle.Uint(15), "s2": bundle.Uint(30),
+						"h1": bundle.Uint(11), "h2": bundle.Uint(22), "h3": bundle.Uint(33), "h4": bundle.Uint(44),
+					},
+				},
 			},
 		},
 		Users: []compile.User{
 			{ID: userID, Status: compile.UserActive, CredGen: 0, CChangedAt: t0},
+			{ID: userID2, Status: compile.UserActive, CredGen: 0, CChangedAt: t0},
 		},
 		Devices: []compile.Device{
 			{ID: devID, User: userID, Slot: 0, SlotGen: 0, CdChangedAt: t0},
+			{ID: devID2, User: userID2, Slot: 0, SlotGen: 0, CdChangedAt: t0},
+		},
+		Leases: []compile.Lease{
+			{
+				Node: nodeID, UID: uid1, Slot: 0, SlotGen: 0,
+				IPv4: netip.MustParseAddr("10.77.0.2"), HLC: 1,
+				Author: bytes.Repeat([]byte{0x01}, 32), OpHash: bytes.Repeat([]byte{0x11}, 32),
+			},
+			{
+				Node: nodeID, UID: uid2, Slot: 0, SlotGen: 0,
+				IPv4: netip.MustParseAddr("10.77.0.3"), HLC: 2,
+				Author: bytes.Repeat([]byte{0x01}, 32), OpHash: bytes.Repeat([]byte{0x22}, 32),
+			},
 		},
 	}
 	// Suppress unused import lint if oplog/hlc aren't referenced directly after.
@@ -409,6 +545,12 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 	_ = hlc.New(0, 0)
 
 	sink := &bundle.ProbeSink{Address: []byte{127, 0, 0, 1}, Port: targetAddr.Port()}
+	overlay := &compile.Overlay{
+		Nodes: []compile.OverlayNode{
+			{ID: nodeID, PublicKey: ovPubBytes, ListenPort: pOverlay},
+		},
+	}
+	nodeKeys := map[uint64][]byte{0: nodeKey0}
 	ns, err := compile.NodeSlots(st, sec, nodeID, nowSec)
 	if err != nil {
 		t.Fatalf("compile.NodeSlots: %v", err)
@@ -418,8 +560,9 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 		NodeID:     nodeID,
 		Generation: 1,
 		Slots:      ns,
-		NodeKeys:   map[uint64][]byte{0: nodeKey0},
+		NodeKeys:   nodeKeys,
 		Now:        nowSec,
+		Overlay:    overlay,
 		ProbeSink:  sink,
 	})
 	if err != nil {
@@ -443,7 +586,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 		t.Fatalf("eng.Apply: %v", err)
 	}
 
-	view, devCreds, err := compile.DeviceBundle(st, sec, devID, compile.ViewInput{
+	viewIn := compile.ViewInput{
 		Variant:     bundle.VariantLogical,
 		Bucket:      bucket,
 		Paths:       []bundle.ModelPath{{ID: []byte("path-lab"), Entry: nodeID, Exit: nodeID}},
@@ -453,7 +596,8 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 			Probe:        bundle.ProbeBudget{HandshakesPerHour: 30, BytesPerHour: 1 << 20, ParallelTLSPerSNI: 1, StaggerMs: 250, NewTLSIntervalMs: 60_000},
 			Switching:    bundle.Switching{UpgradeGainPPM: 150_000, UpgradeHoldMs: 300_000, MinPathLifeMs: 600_000, FreezeMs: 10_000, MaxHops: 3},
 		},
-	}, nowSec)
+	}
+	view, devCreds, err := compile.DeviceBundle(st, sec, devID, viewIn, nowSec)
 	if err != nil {
 		_ = eng.Close()
 		t.Fatalf("compile.DeviceBundle: %v", err)
@@ -464,7 +608,11 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 		t.Fatalf("compile.Subscribe: %v", err)
 	}
 
-	return compatNodeEnv{nodeID: nodeID, hy2CertPath: hy2CertPath, eng: eng, sub: sub}
+	return &compatNodeEnv{
+		nodeID: nodeID, hy2CertPath: hy2CertPath, eng: eng, sub: sub,
+		st: st, sec: sec, nodeKeys: nodeKeys, overlay: overlay, sink: sink,
+		viewIn: viewIn, devID1: devID, devID2: devID2, nowSec: nowSec, gen: 1,
+	}
 }
 
 func runXrayCell(t *testing.T, bin string, xo compat.XrayOutbound, targetURL string) compat.MatrixResult {
@@ -767,16 +915,164 @@ func runMihomoCheck(t *testing.T, bin string, rawClash []byte) compat.MatrixResu
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return compat.MatrixResult{
-			Core: "mihomo", Transport: "profile-check", Format: "clash",
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "profile-check", Format: "clash",
 			Status: compat.StatusFail, Reason: fmt.Sprintf("mihomo -t failed: %v: %s", err, strings.TrimSpace(string(out))),
 			DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
 	return compat.MatrixResult{
-		Core: "mihomo", Transport: "profile-check", Format: "clash",
+		Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "profile-check", Format: "clash",
 		Status: compat.StatusPass, Reason: "unmodified Subscription.Clash passed `mihomo -t`",
 		DurationMS: time.Since(start).Milliseconds(),
 	}
+}
+
+func runMihomoCell(t *testing.T, bin string, rawClash []byte, proxy compat.ClashProxyInfo, targetURL string) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	mixedPort := freeTCPPort(t)
+	cfg, err := compat.AdaptClashProfile(rawClash, mixedPort, proxy.Name)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: proxy.Transport, Format: "clash",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "clash.yaml")
+	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	logPath, stop, err := startCoreProcess(t, bin, dir, "mihomo.log", mixedPort, "-d", dir, "-f", cfgPath)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: proxy.Transport, Format: "clash",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	defer stop()
+
+	if err := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", mixedPort), targetURL); err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: proxy.Transport, Format: "clash",
+			Status: compat.StatusFail, Reason: fmt.Sprintf("%v (log: %s)", err, tailLog(logPath)),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	return compat.MatrixResult{
+		Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: proxy.Transport, Format: "clash",
+		Status: compat.StatusPass, Reason: "HTTP GET through mihomo mixed-port returned 200 compat-ok",
+		DurationMS: time.Since(start).Milliseconds(),
+	}
+}
+
+func runMihomoWrongPinCell(t *testing.T, bin string, rawClash []byte, proxies []compat.ClashProxyInfo, targetURL string) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	var hy2Name string
+	for _, p := range proxies {
+		if p.Transport == "hysteria2" {
+			hy2Name = p.Name
+			break
+		}
+	}
+	if hy2Name == "" {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+			Status: compat.StatusSkipped, Reason: "no hysteria2 proxy in clash profile",
+		}
+	}
+	badClash, err := compat.WithClashWrongFingerprint(rawClash)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	mixedPort := freeTCPPort(t)
+	cfg, err := compat.AdaptClashProfile(badClash, mixedPort, hy2Name)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "clash-badpin.yaml")
+	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, stop, err := startCoreProcess(t, bin, dir, "mihomo-badpin.log", mixedPort, "-d", dir, "-f", cfgPath)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+			Status: compat.StatusPass, Reason: fmt.Sprintf("rejected mismatched fingerprint at startup (%v)", err),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	defer stop()
+
+	if err := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", mixedPort), targetURL); err == nil {
+		return compat.MatrixResult{
+			Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+			Status: compat.StatusFail, Reason: "connection unexpectedly succeeded with mismatched fingerprint",
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	return compat.MatrixResult{
+		Core: "mihomo", CoreVersion: pinnedMihomoVersion, Transport: "hysteria2-wrong-pin", Format: "clash",
+		Status: compat.StatusPass, Reason: "rejected mismatched fingerprint as expected",
+		DurationMS: time.Since(start).Milliseconds(),
+	}
+}
+
+// runAWGUserspaceCell parses Subscription.AWG[0].Conf into a userspace meshbox
+// wireguard endpoint (gVisor netstack, no sudo, no host network) and fetches
+// targetURL (the node's overlay ProbeSink address) through the tunnel.
+func runAWGUserspaceCell(t *testing.T, awgs []compile.AWGConfig, targetURL string) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	res := compat.MatrixResult{Core: "amneziawg-userspace", Transport: "awg", Format: "awg"}
+	feats := meshbox.CompiledFeatures()
+	if !feats.WireGuard || !feats.AWG || !feats.GVisor {
+		res.Status = compat.StatusSkipped
+		res.Reason = fmt.Sprintf("requires -tags with_wireguard,with_awg,with_gvisor (got %+v)", feats)
+		return res
+	}
+	if len(awgs) == 0 {
+		res.Status, res.Reason = compat.StatusFail, "no AWG entry emitted by Subscribe"
+		return res
+	}
+	socksPort := freeTCPPort(t)
+	cfg, err := compat.AWGConfToMeshboxConfig([]byte(awgs[0].Conf), socksPort)
+	if err != nil {
+		res.Status, res.Reason = compat.StatusFail, err.Error()
+		res.DurationMS = time.Since(start).Milliseconds()
+		return res
+	}
+	cliBox, err := meshbox.New(meshbox.Options{RawConfig: cfg})
+	if err != nil {
+		res.Status, res.Reason = compat.StatusFail, fmt.Sprintf("meshbox.New: %v", err)
+		res.DurationMS = time.Since(start).Milliseconds()
+		return res
+	}
+	if err := cliBox.Start(); err != nil {
+		_ = cliBox.Close()
+		res.Status, res.Reason = compat.StatusFail, fmt.Sprintf("cliBox.Start: %v", err)
+		res.DurationMS = time.Since(start).Milliseconds()
+		return res
+	}
+	defer func() { _ = cliBox.Close() }()
+
+	if err := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", socksPort), targetURL); err != nil {
+		res.Status, res.Reason = compat.StatusFail, fmt.Sprintf("HTTP GET over userspace AWG failed: %v", err)
+		res.DurationMS = time.Since(start).Milliseconds()
+		return res
+	}
+	res.Status = compat.StatusPass
+	res.Reason = "HTTP GET through userspace meshbox AWG (from Subscription.AWG .conf) returned 200 compat-ok"
+	res.DurationMS = time.Since(start).Milliseconds()
+	return res
 }
 
 func runHysteria2Cell(t *testing.T, bin, hy2Link, targetURL, caPath, transport string) compat.MatrixResult {

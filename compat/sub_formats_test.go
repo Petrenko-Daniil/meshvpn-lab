@@ -1066,11 +1066,15 @@ func runAWGSetconfCheck(t *testing.T, raw []byte) error {
 	cmd := exec.CommandContext(ctx, "unshare", "-rn", "sh", "-c", script, "sh", iface, cfgPath, awgBin) //nolint:gosec // fixed argv
 	out, err := cmd.CombinedOutput()
 	if err != nil {
+		msg := strings.TrimSpace(string(out))
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && ee.ExitCode() == 42 {
-			return fmt.Errorf("%w: amneziawg link type: %s", errAWGCheckUnavailable, strings.TrimSpace(string(out)))
+			return fmt.Errorf("%w: amneziawg link type: %s", errAWGCheckUnavailable, msg)
 		}
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+		if strings.Contains(msg, "unshare failed:") {
+			return fmt.Errorf("%w: unshare unavailable: %s", errAWGCheckUnavailable, msg)
+		}
+		return fmt.Errorf("%w: %s", err, msg)
 	}
 	return nil
 }
