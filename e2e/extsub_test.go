@@ -143,18 +143,34 @@ func startFakeProvider(t *testing.T) *fakeProvider {
 
 	fp.vlessPort = extFreeTCPPort(t)
 	fp.hy2Port = extFreeUDPPort(t)
-	const hy2Pass = "example-hy2-provider-pass"
-
-	// Pick a deterministic fake UUID whose parsed ExternalEndpoint.Ref sorts
-	// strictly before the Hysteria2 endpoint's Ref, so urltest failover selects
-	// VLESS first and fails over to Hysteria2 when VLESS stops.
-	hy2URI := extShareLink("hysteria2", fmt.Sprintf("%s@%s:%d?sni=%s&insecure=1#prov-hy2",
-		hy2Pass, extProviderHy2Host, fp.hy2Port, extProviderHy2Host))
-	hy2Parsed, err := parse.Parse([]byte(hy2URI), parse.Options{AllowInsecureTLS: true})
-	if err != nil || len(hy2Parsed.Endpoints) != 1 {
-		t.Fatalf("parse hy2 URI: %v (%+v)", err, hy2Parsed)
+	// Generate an ephemeral fake Hysteria2 password with a high Ref byte so a
+	// deterministic VLESS UUID reliably sorts strictly before it (urltest
+	// failover selects VLESS first and fails over to Hysteria2 when VLESS
+	// stops).
+	var hy2Pass, hy2URI string
+	for range 64 {
+		var passBuf [16]byte
+		if _, err := rand.Read(passBuf[:]); err != nil {
+			t.Fatalf("generate hy2 password: %v", err)
+		}
+		candPass := hex.EncodeToString(passBuf[:])
+		candURI := extShareLink("hysteria2", fmt.Sprintf("%s@%s:%d?sni=%s&insecure=1#prov-hy2",
+			candPass, extProviderHy2Host, fp.hy2Port, extProviderHy2Host))
+		hy2Parsed, err := parse.Parse([]byte(candURI), parse.Options{AllowInsecureTLS: true})
+		if err != nil || len(hy2Parsed.Endpoints) != 1 {
+			t.Fatalf("parse hy2 URI: %v (%+v)", err, hy2Parsed)
+		}
+		ref := parse.External(hy2Parsed.Endpoints[0]).Ref
+		if len(ref) > 0 && ref[0] >= 0x80 {
+			hy2Pass = candPass
+			hy2URI = candURI
+			fp.hy2Ref = ref
+			break
+		}
 	}
-	fp.hy2Ref = parse.External(hy2Parsed.Endpoints[0]).Ref
+	if hy2Pass == "" {
+		t.Fatal("could not pick a Hysteria2 password with high Ref byte")
+	}
 
 	var vlessUUID, vlessURI string
 	for i := range 256 {
@@ -275,7 +291,7 @@ func startFakeProvider(t *testing.T) *fakeProvider {
 
 	// HTTPS subscription endpoint serving the base64 URI list.
 	payload := base64.StdEncoding.EncodeToString([]byte(vlessURI + "\n" + hy2URI + "\n"))
-	fp.subSrv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	fp.subSrv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fp.fetchHits.Add(1)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("ETag", `"sub-v1"`)
@@ -454,7 +470,7 @@ func extHTTPGet(c *http.Client, target string) (int, string, error) {
 	return resp.StatusCode, string(b), err
 }
 
-func extSubmitOp(t *testing.T, ctx context.Context, authURL string, signKey crypto.PrivateKey, netID chain.Hash, rawOp []byte) {
+func extSubmitOp(ctx context.Context, t *testing.T, authURL string, signKey crypto.PrivateKey, netID chain.Hash, rawOp []byte) {
 	t.Helper()
 	cert, err := keys.Ed25519LeafCert(signKey, extRand{}, time.Now())
 	if err != nil {
@@ -758,7 +774,7 @@ func TestEndToEndExternalSubGateway(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		extSubmitOp(t, ctx, authURL, adminPriv, netID, raw)
+		extSubmitOp(ctx, t, authURL, adminPriv, netID, raw)
 		adminPrev = bytes.Clone(h[:])
 		return h
 	}
