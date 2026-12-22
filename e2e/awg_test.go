@@ -93,13 +93,7 @@ func runMeshctl(t *testing.T, nowMs int64, args ...string) string {
 
 func probeFreeTCPPort(t *testing.T) uint16 {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen tcp ephemeral: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	return uint16(port) //nolint:gosec // OS ephemeral TCP port fits uint16
+	return reserveTestPort(t)
 }
 
 func pinnedTLSClient(serverSignPub ed25519.PublicKey) *http.Client {
@@ -163,13 +157,7 @@ func startExternalTarget(t *testing.T, body string) string {
 
 func probeFreeUDPPort(t *testing.T) uint16 {
 	t.Helper()
-	c, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen udp ephemeral: %v", err)
-	}
-	port := c.LocalAddr().(*net.UDPAddr).Port
-	_ = c.Close()
-	return uint16(port) //nolint:gosec // OS ephemeral UDP port fits uint16
+	return reserveTestPort(t)
 }
 
 type fixedDecider struct{ d path.Decision }

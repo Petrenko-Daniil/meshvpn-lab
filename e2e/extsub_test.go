@@ -427,24 +427,12 @@ func extAssertAccepted(t *testing.T, out string) {
 
 func extFreeTCPPort(t *testing.T) uint16 {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen tcp ephemeral: %v", err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	return uint16(port) //nolint:gosec // OS ephemeral port
+	return reserveTestPort(t)
 }
 
 func extFreeUDPPort(t *testing.T) uint16 {
 	t.Helper()
-	c, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("listen udp ephemeral: %v", err)
-	}
-	port := c.LocalAddr().(*net.UDPAddr).Port
-	_ = c.Close()
-	return uint16(port) //nolint:gosec // OS ephemeral port
+	return reserveTestPort(t)
 }
 
 func extEventually(t *testing.T, timeout time.Duration, fn func() error) {
