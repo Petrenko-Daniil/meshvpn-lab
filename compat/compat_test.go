@@ -12,6 +12,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -339,6 +340,19 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 	}
 	t.Cleanup(ks.Close)
 	hy2CertPath := filepath.Join(keysDir, "hy2.crt")
+	hy2CertPEM, err := os.ReadFile(hy2CertPath) //nolint:gosec // test temp dir
+	if err != nil {
+		t.Fatalf("read hy2.crt: %v", err)
+	}
+	hy2Block, _ := pem.Decode(hy2CertPEM)
+	if hy2Block == nil {
+		t.Fatal("decode hy2.crt PEM")
+	}
+	hy2Cert, err := x509.ParseCertificate(hy2Block.Bytes)
+	if err != nil || len(hy2Cert.DNSNames) == 0 {
+		t.Fatalf("parse hy2.crt SANs: %v (dns=%v)", err, hy2Cert.DNSNames)
+	}
+	hy2SNI := hy2Cert.DNSNames[0]
 
 	rootKey := genAdminKey(t)
 	adminKey := genAdminKey(t)
@@ -482,7 +496,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip
 				ID:       []byte("p-hy2"),
 				Protocol: compile.ProtoHysteria2,
 				Params: map[string]bundle.Scalar{
-					compile.ParamSNI: bundle.Text("meshvpn-hy2"),
+					compile.ParamSNI: bundle.Text(hy2SNI),
 				},
 			},
 			{
