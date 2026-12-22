@@ -415,6 +415,10 @@ func TestEndToEndSubscription(t *testing.T) {
 		raw := fetchSub("xray")
 
 		t.Run("test", func(t *testing.T) {
+			// The profile routes geoip:private; real clients ship geoip.dat, our fetch script does not.
+			if _, err := os.Stat(filepath.Join(filepath.Dir(xrayBin), "geoip.dat")); err != nil {
+				t.Skip("geoip.dat not found next to the xray binary")
+			}
 			dir := t.TempDir()
 			cfgPath := filepath.Join(dir, "xray.json")
 			if err := os.WriteFile(cfgPath, raw, 0o600); err != nil {
