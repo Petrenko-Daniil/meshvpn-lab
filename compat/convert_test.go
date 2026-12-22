@@ -174,6 +174,30 @@ func TestConvertersWithCompileSubscribe(t *testing.T) {
 		t.Fatalf("InjectSingBoxXHTTPOutbound missing xhttp transport")
 	}
 
+	// Verify Xray profile extraction and adaptation.
+	xObs, err := compat.XrayProxyOutbounds(sub.Xray)
+	if err != nil {
+		t.Fatalf("XrayProxyOutbounds: %v", err)
+	}
+	if len(xObs) != 3 {
+		t.Fatalf("got %d xray proxy outbounds, want 3: %+v", len(xObs), xObs)
+	}
+	xAdapted, err := compat.AdaptXrayProfile(sub.Xray, 10805, xObs[0].Tag)
+	if err != nil {
+		t.Fatalf("AdaptXrayProfile: %v", err)
+	}
+	if strings.Contains(string(xAdapted), "geoip:private") {
+		t.Fatalf("AdaptXrayProfile left geoip:private rule:\n%s", xAdapted)
+	}
+	var xDoc map[string]any
+	if err := json.Unmarshal(xAdapted, &xDoc); err != nil {
+		t.Fatalf("unmarshal adapted xray: %v", err)
+	}
+	xIn := xDoc["inbounds"].([]any)[0].(map[string]any)
+	if gotPort := int(xIn["port"].(float64)); gotPort != 10805 {
+		t.Fatalf("adapted xray port = %d, want 10805", gotPort)
+	}
+
 	// Verify Hysteria2 CLI config conversion & wrong-pin helper.
 	hyCfg, err := compat.Hy2LinkToConfig(hy2Link, 10804)
 	if err != nil {
@@ -181,6 +205,13 @@ func TestConvertersWithCompileSubscribe(t *testing.T) {
 	}
 	if !strings.Contains(string(hyCfg), "127.0.0.1:10804") {
 		t.Fatalf("Hy2LinkToConfig missing socks5 listen: %s", hyCfg)
+	}
+	hyCfgCA, err := compat.Hy2LinkToConfig(hy2Link, 10804, "/tmp/test-ca.crt")
+	if err != nil {
+		t.Fatalf("Hy2LinkToConfig with ca: %v", err)
+	}
+	if !strings.Contains(string(hyCfgCA), `"/tmp/test-ca.crt"`) || strings.Contains(strings.ToLower(string(hyCfgCA)), "insecure") {
+		t.Fatalf("Hy2LinkToConfig with ca unexpected output: %s", hyCfgCA)
 	}
 	badHy2, err := compat.WithWrongPinSHA256(hy2Link)
 	if err != nil {

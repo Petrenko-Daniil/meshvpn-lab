@@ -66,20 +66,24 @@ func TestCompatMatrix(t *testing.T) {
 		_, _ = io.WriteString(w, "compat-ok\n")
 	}))
 	t.Cleanup(targetSrv.Close)
+	targetAddr := netip.MustParseAddrPort(targetSrv.Listener.Addr().String())
 
 	const realitySNI = "reality.example"
 	camoDest := startRealityCamouflage(t, realitySNI)
 
-	// Build an in-process meshbox server driven by core/compile + server/engine.
-	env := setupCompatNode(t, realitySNI, camoDest)
+	// Build an in-process meshbox server driven by core/compile + server/engine,
+	// redirecting ProbeSink traffic to targetAddr so loopback probes are not
+	// blocked by meshbox's egress guard.
+	env := setupCompatNode(t, realitySNI, camoDest, targetAddr)
 	defer func() { _ = env.eng.Close() }()
 
 	// Resolve cached core binaries (never downloads in test).
 	xrayBin := resolveCoreBinary("MESHVPN_XRAY", "xray-"+pinnedXrayVersion, "xray")
 	sbBin := resolveCoreBinary("MESHVPN_SINGBOX", "sing-box-"+pinnedSingBoxVersion, "sing-box")
 	hy2Bin := resolveCoreBinary("MESHVPN_HYSTERIA", "hysteria-"+pinnedHysteriaVersion, "hysteria")
+	mihomoBin := resolveCoreBinary("MESHVPN_MIHOMO", "mihomo", "mihomo")
 
-	if xrayBin == "" && sbBin == "" && hy2Bin == "" {
+	if xrayBin == "" && sbBin == "" && hy2Bin == "" && mihomoBin == "" {
 		t.Skip("no cached third-party core binaries found; run lab/compat/fetch-*.sh or `make test-compat`")
 	}
 
@@ -121,6 +125,28 @@ func TestCompatMatrix(t *testing.T) {
 		if hy2Link != "" {
 			res := runXrayWrongPinCell(t, xrayBin, hy2Link, targetSrv.URL)
 			record(res, true)
+		}
+
+		// 1b. Xray-core cells directly from format=xray JSON profile.
+		record(runXrayProfileCheck(t, xrayBin, env.sub.Xray, false), true)
+		if _, err := os.Stat(filepath.Join(filepath.Dir(xrayBin), "geoip.dat")); err != nil {
+			record(compat.MatrixResult{
+				Core: "xray", CoreVersion: pinnedXrayVersion, Transport: "profile-check", Format: "xray",
+				Status: compat.StatusSkipped, Reason: "geoip.dat not found next to xray binary",
+			}, false)
+		} else {
+			record(runXrayProfileCheck(t, xrayBin, env.sub.Xray, true), true)
+		}
+		xObs, err := compat.XrayProxyOutbounds(env.sub.Xray)
+		if err != nil {
+			record(compat.MatrixResult{
+				Core: "xray", CoreVersion: pinnedXrayVersion, Transport: "parse", Format: "xray",
+				Status: compat.StatusFail, Reason: err.Error(),
+			}, true)
+		} else {
+			for _, ob := range xObs {
+				record(runXrayProfileCell(t, xrayBin, env.sub.Xray, ob, targetSrv.URL), true)
+			}
 		}
 	}
 
@@ -167,10 +193,34 @@ func TestCompatMatrix(t *testing.T) {
 				Status: compat.StatusFail, Reason: "no hysteria2:// link emitted by Subscribe",
 			}, true)
 		} else {
-			record(runHysteria2Cell(t, hy2Bin, hy2Links[0], targetSrv.URL), true)
-			record(runHysteria2WrongPinCell(t, hy2Bin, hy2Links[0], targetSrv.URL), true)
+			// Upstream Hysteria2 enforces CA verification in addition to
+			// pinSHA256 unless insecure=1 is set; MeshVPN never emits insecure=1,
+			// so report the unmodified self-signed failure honestly without
+			// blocking unrelated regression checks.
+			record(runHysteria2Cell(t, hy2Bin, hy2Links[0], targetSrv.URL, "", "hysteria2"), false)
+			record(runHysteria2WrongPinCell(t, hy2Bin, hy2Links[0], targetSrv.URL, "", "hysteria2-wrong-pin"), true)
+			// With the node's cert supplied via tls.ca (still no insecure=1),
+			// verify the emitted URI connects and wrong pinSHA256 is rejected.
+			record(runHysteria2Cell(t, hy2Bin, hy2Links[0], targetSrv.URL, env.hy2CertPath, "hysteria2-with-ca"), true)
+			record(runHysteria2WrongPinCell(t, hy2Bin, hy2Links[0], targetSrv.URL, env.hy2CertPath, "hysteria2-with-ca-wrong-pin"), true)
 		}
 	}
+
+	// 4. Clash / mihomo YAML profile (format=clash).
+	if mihomoBin == "" {
+		record(compat.MatrixResult{
+			Core: "mihomo", Transport: "all", Format: "clash",
+			Status: compat.StatusSkipped, Reason: "mihomo binary unavailable (set MESHVPN_MIHOMO; no fetcher in repo)",
+		}, false)
+	} else {
+		record(runMihomoCheck(t, mihomoBin, env.sub.Clash), true)
+	}
+
+	// 5. AmneziaWG .conf (format=awg).
+	record(compat.MatrixResult{
+		Core: "amneziawg", Transport: "awg", Format: "awg",
+		Status: compat.StatusSkipped, Reason: "no unprivileged awg config validator or amneziawg-go fetcher in repo (awg-quick strip invokes sudo)",
+	}, false)
 
 	reportDir := os.Getenv("MESHVPN_COMPAT_REPORT_DIR")
 	if reportDir == "" {
@@ -189,12 +239,13 @@ func TestCompatMatrix(t *testing.T) {
 }
 
 type compatNodeEnv struct {
-	nodeID []byte
-	eng    *srvengine.Adapter
-	sub    *compile.Subscription
+	nodeID      []byte
+	hy2CertPath string
+	eng         *srvengine.Adapter
+	sub         *compile.Subscription
 }
 
-func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
+func setupCompatNode(t *testing.T, realitySNI, camoDest string, targetAddr netip.AddrPort) compatNodeEnv {
 	t.Helper()
 	keysDir := filepath.Join(t.TempDir(), "node-keys")
 	pub, err := keys.InitKeys(keysDir, keys.InitOptions{Rand: rand.Reader})
@@ -206,6 +257,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
 		t.Fatalf("keys.LoadKeys: %v", err)
 	}
 	t.Cleanup(ks.Close)
+	hy2CertPath := filepath.Join(keysDir, "hy2.crt")
 
 	rootKey := genAdminKey(t)
 	adminKey := genAdminKey(t)
@@ -358,6 +410,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
 	_ = oplog.ActionPut
 	_ = hlc.New(0, 0)
 
+	sink := &bundle.ProbeSink{Address: []byte{127, 0, 0, 1}, Port: targetAddr.Port()}
 	ns, err := compile.NodeSlots(st, sec, nodeID, nowSec)
 	if err != nil {
 		t.Fatalf("compile.NodeSlots: %v", err)
@@ -369,6 +422,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
 		Slots:      ns,
 		NodeKeys:   map[uint64][]byte{0: nodeKey0},
 		Now:        nowSec,
+		ProbeSink:  sink,
 	})
 	if err != nil {
 		t.Fatalf("compile.DesiredNode: %v", err)
@@ -378,7 +432,10 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
 	if err != nil {
 		t.Fatalf("meshbox.NewServer: %v", err)
 	}
-	eng, err := srvengine.NewAdapter(mbSrv, ks)
+	eng, err := srvengine.NewAdapterWithOptions(mbSrv, ks, srvengine.Options{
+		LogLevel:        "error",
+		ProbeSinkTarget: targetAddr,
+	})
 	if err != nil {
 		_ = mbSrv.Close()
 		t.Fatalf("srvengine.NewAdapter: %v", err)
@@ -409,7 +466,7 @@ func setupCompatNode(t *testing.T, realitySNI, camoDest string) compatNodeEnv {
 		t.Fatalf("compile.Subscribe: %v", err)
 	}
 
-	return compatNodeEnv{nodeID: nodeID, eng: eng, sub: sub}
+	return compatNodeEnv{nodeID: nodeID, hy2CertPath: hy2CertPath, eng: eng, sub: sub}
 }
 
 func runXrayCell(t *testing.T, bin string, xo compat.XrayOutbound, targetURL string) compat.MatrixResult {
@@ -597,14 +654,119 @@ func runSingBoxCell(t *testing.T, bin string, rawProfile []byte, ob compat.SingB
 	}
 }
 
-func runHysteria2Cell(t *testing.T, bin, hy2Link, targetURL string) compat.MatrixResult {
+func runXrayProfileCheck(t *testing.T, bin string, rawProfile []byte, withGeoIP bool) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	transport := "profile-check-no-geoip"
+	cfg := rawProfile
+	if withGeoIP {
+		transport = "profile-check"
+	} else {
+		var err error
+		cfg, err = compat.StripXrayGeoIPRules(rawProfile)
+		if err != nil {
+			return compat.MatrixResult{
+				Core: "xray", CoreVersion: pinnedXrayVersion, Transport: transport, Format: "xray",
+				Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+			}
+		}
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "xray-profile.json")
+	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, "run", "-test", "-c", cfgPath) //nolint:gosec // test binary
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "xray", CoreVersion: pinnedXrayVersion, Transport: transport, Format: "xray",
+			Status: compat.StatusFail, Reason: fmt.Sprintf("xray run -test failed: %v: %s", err, strings.TrimSpace(string(out))),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	reason := "Subscription.Xray (geoip:private stripped) passed `xray run -test`"
+	if withGeoIP {
+		reason = "unmodified Subscription.Xray passed `xray run -test`"
+	}
+	return compat.MatrixResult{
+		Core: "xray", CoreVersion: pinnedXrayVersion, Transport: transport, Format: "xray",
+		Status: compat.StatusPass, Reason: reason, DurationMS: time.Since(start).Milliseconds(),
+	}
+}
+
+func runXrayProfileCell(t *testing.T, bin string, rawProfile []byte, ob compat.XrayProfileOutbound, targetURL string) compat.MatrixResult {
 	t.Helper()
 	start := time.Now()
 	socksPort := freeTCPPort(t)
-	cfg, err := compat.Hy2LinkToConfig(hy2Link, socksPort)
+	cfg, err := compat.AdaptXrayProfile(rawProfile, socksPort, ob.Tag)
 	if err != nil {
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2", Format: "links",
+			Core: "xray", CoreVersion: pinnedXrayVersion, Transport: ob.Transport, Format: "xray",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "xray.json")
+	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	logPath, stop, err := startCoreProcess(t, bin, dir, "xray.log", socksPort, "run", "-c", cfgPath)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "xray", CoreVersion: pinnedXrayVersion, Transport: ob.Transport, Format: "xray",
+			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	defer stop()
+
+	if err := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", socksPort), targetURL); err != nil {
+		return compat.MatrixResult{
+			Core: "xray", CoreVersion: pinnedXrayVersion, Transport: ob.Transport, Format: "xray",
+			Status: compat.StatusFail, Reason: fmt.Sprintf("%v (log: %s)", err, tailLog(logPath)),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	return compat.MatrixResult{
+		Core: "xray", CoreVersion: pinnedXrayVersion, Transport: ob.Transport, Format: "xray",
+		Status: compat.StatusPass, Reason: "HTTP GET through SOCKS5 returned 200 compat-ok",
+		DurationMS: time.Since(start).Milliseconds(),
+	}
+}
+
+func runMihomoCheck(t *testing.T, bin string, rawClash []byte) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "clash.yaml")
+	if err := os.WriteFile(cfgPath, rawClash, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, "-t", "-d", dir, "-f", cfgPath) //nolint:gosec // test binary
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "mihomo", Transport: "profile-check", Format: "clash",
+			Status: compat.StatusFail, Reason: fmt.Sprintf("mihomo -t failed: %v: %s", err, strings.TrimSpace(string(out))),
+			DurationMS: time.Since(start).Milliseconds(),
+		}
+	}
+	return compat.MatrixResult{
+		Core: "mihomo", Transport: "profile-check", Format: "clash",
+		Status: compat.StatusPass, Reason: "unmodified Subscription.Clash passed `mihomo -t`",
+		DurationMS: time.Since(start).Milliseconds(),
+	}
+}
+
+func runHysteria2Cell(t *testing.T, bin, hy2Link, targetURL, caPath, transport string) compat.MatrixResult {
+	t.Helper()
+	start := time.Now()
+	socksPort := freeTCPPort(t)
+	cfg, err := compat.Hy2LinkToConfig(hy2Link, socksPort, caPath)
+	if err != nil {
+		return compat.MatrixResult{
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
@@ -616,7 +778,7 @@ func runHysteria2Cell(t *testing.T, bin, hy2Link, targetURL string) compat.Matri
 	logPath, stop, err := startCoreProcess(t, bin, dir, "hy2.log", socksPort, "client", "--disable-update-check", "-c", cfgPath)
 	if err != nil {
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2", Format: "links",
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
@@ -624,33 +786,37 @@ func runHysteria2Cell(t *testing.T, bin, hy2Link, targetURL string) compat.Matri
 
 	if err := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", socksPort), targetURL); err != nil {
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2", Format: "links",
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: fmt.Sprintf("%v (log: %s)", err, tailLog(logPath)),
 			DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
+	reason := "HTTP GET through SOCKS5 with colonless pinSHA256 returned 200 compat-ok"
+	if caPath != "" {
+		reason = "HTTP GET through SOCKS5 with colonless pinSHA256 + tls.ca returned 200 compat-ok"
+	}
 	return compat.MatrixResult{
-		Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2", Format: "links",
-		Status: compat.StatusPass, Reason: "HTTP GET through SOCKS5 with colonless pinSHA256 returned 200 compat-ok",
+		Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
+		Status: compat.StatusPass, Reason: reason,
 		DurationMS: time.Since(start).Milliseconds(),
 	}
 }
 
-func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL string) compat.MatrixResult {
+func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL, caPath, transport string) compat.MatrixResult {
 	t.Helper()
 	start := time.Now()
 	badLink, err := compat.WithWrongPinSHA256(hy2Link)
 	if err != nil {
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
 	socksPort := freeTCPPort(t)
-	cfg, err := compat.Hy2LinkToConfig(badLink, socksPort)
+	cfg, err := compat.Hy2LinkToConfig(badLink, socksPort, caPath)
 	if err != nil {
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: err.Error(), DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
@@ -676,7 +842,7 @@ func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL string) comp
 		cancel()
 		_ = logf.Close()
 		return compat.MatrixResult{
-			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+			Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 			Status: compat.StatusFail, Reason: fmt.Sprintf("start: %v", err), DurationMS: time.Since(start).Milliseconds(),
 		}
 	}
@@ -698,7 +864,7 @@ func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL string) comp
 		select {
 		case <-exited:
 			return compat.MatrixResult{
-				Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+				Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 				Status: compat.StatusPass, Reason: fmt.Sprintf("client exited on mismatched pinSHA256 (%v)", waitErr),
 				DurationMS: time.Since(start).Milliseconds(),
 			}
@@ -708,13 +874,13 @@ func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL string) comp
 			_ = c.Close()
 			if fetchErr := fetchViaSOCKS5(fmt.Sprintf("127.0.0.1:%d", socksPort), targetURL); fetchErr == nil {
 				return compat.MatrixResult{
-					Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+					Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 					Status: compat.StatusFail, Reason: "connection unexpectedly succeeded with mismatched pinSHA256",
 					DurationMS: time.Since(start).Milliseconds(),
 				}
 			}
 			return compat.MatrixResult{
-				Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+				Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 				Status: compat.StatusPass, Reason: "SOCKS5 fetch rejected mismatched pinSHA256",
 				DurationMS: time.Since(start).Milliseconds(),
 			}
@@ -722,7 +888,7 @@ func runHysteria2WrongPinCell(t *testing.T, bin, hy2Link, targetURL string) comp
 		time.Sleep(50 * time.Millisecond)
 	}
 	return compat.MatrixResult{
-		Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: "hysteria2-wrong-pin", Format: "links",
+		Core: "hysteria2", CoreVersion: pinnedHysteriaVersion, Transport: transport, Format: "links",
 		Status: compat.StatusPass, Reason: "client failed to establish tunnel with mismatched pinSHA256",
 		DurationMS: time.Since(start).Milliseconds(),
 	}

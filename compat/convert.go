@@ -17,6 +17,14 @@ type XrayOutbound struct {
 	Outbound  map[string]any
 }
 
+// XrayProfileOutbound describes one concrete proxy outbound found inside a
+// core/compile Xray JSON profile.
+type XrayProfileOutbound struct {
+	Tag       string
+	Protocol  string
+	Transport string
+}
+
 // SingBoxOutbound describes one concrete proxy outbound found inside a
 // core/compile sing-box profile.
 type SingBoxOutbound struct {
@@ -218,6 +226,119 @@ func BuildXrayConfig(socksPort uint16, outbound map[string]any) ([]byte, error) 
 	return json.MarshalIndent(cfg, "", "  ")
 }
 
+// XrayProxyOutbounds extracts concrete proxy outbounds (vless, hysteria) from
+// a complete Xray JSON profile emitted by core/compile.
+func XrayProxyOutbounds(rawProfile []byte) ([]XrayProfileOutbound, error) {
+	var doc struct {
+		Outbounds []map[string]any `json:"outbounds"`
+	}
+	if err := json.Unmarshal(rawProfile, &doc); err != nil {
+		return nil, fmt.Errorf("compat: parse xray profile: %w", err)
+	}
+	var out []XrayProfileOutbound
+	for _, ob := range doc.Outbounds {
+		proto, _ := ob["protocol"].(string)
+		tag, _ := ob["tag"].(string)
+		switch proto {
+		case "vless":
+			stream, _ := ob["streamSettings"].(map[string]any)
+			netType, _ := stream["network"].(string)
+			tr := "reality-vision"
+			if netType == "xhttp" {
+				tr = "xhttp"
+				if xh, ok := stream["xhttpSettings"].(map[string]any); ok {
+					if mode, _ := xh["mode"].(string); mode != "" {
+						tr = "xhttp-" + mode
+					}
+				}
+			}
+			out = append(out, XrayProfileOutbound{Tag: tag, Protocol: proto, Transport: tr})
+		case "hysteria":
+			out = append(out, XrayProfileOutbound{Tag: tag, Protocol: proto, Transport: "hysteria2"})
+		}
+	}
+	return out, nil
+}
+
+// StripXrayGeoIPRules removes routing rules matching geoip:* so Xray can run
+// or validate a profile when geoip.dat is not installed next to the binary.
+func StripXrayGeoIPRules(rawProfile []byte) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(rawProfile, &doc); err != nil {
+		return nil, fmt.Errorf("compat: parse xray profile: %w", err)
+	}
+	routing, _ := doc["routing"].(map[string]any)
+	if routing != nil {
+		if rawRules, ok := routing["rules"].([]any); ok {
+			kept := make([]any, 0, len(rawRules))
+			for _, r := range rawRules {
+				rm, ok := r.(map[string]any)
+				if !ok {
+					continue
+				}
+				ips, _ := rm["ip"].([]any)
+				hasGeoIP := false
+				for _, ip := range ips {
+					if s, _ := ip.(string); strings.HasPrefix(s, "geoip:") {
+						hasGeoIP = true
+					}
+				}
+				if !hasGeoIP {
+					kept = append(kept, r)
+				}
+			}
+			routing["rules"] = kept
+		}
+	}
+	return json.MarshalIndent(doc, "", "  ")
+}
+
+// AdaptXrayProfile takes a complete Xray JSON profile emitted by core/compile,
+// rebinds its loopback SOCKS inbound to socksPort, removes geoip:private bypass
+// rules so loopback test targets traverse the proxy, and routes socks-in to
+// targetOutboundTag.
+func AdaptXrayProfile(rawProfile []byte, socksPort uint16, targetOutboundTag string) ([]byte, error) {
+	if socksPort == 0 {
+		return nil, errors.New("compat: socksPort must be non-zero")
+	}
+	stripped, err := StripXrayGeoIPRules(rawProfile)
+	if err != nil {
+		return nil, err
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(stripped, &doc); err != nil {
+		return nil, fmt.Errorf("compat: parse xray profile: %w", err)
+	}
+	inbounds, _ := doc["inbounds"].([]any)
+	if len(inbounds) == 0 {
+		return nil, errors.New("compat: xray profile has no inbounds")
+	}
+	in0, ok := inbounds[0].(map[string]any)
+	if !ok {
+		return nil, errors.New("compat: xray profile inbound[0] is not an object")
+	}
+	in0["port"] = socksPort
+	inTag, _ := in0["tag"].(string)
+	if inTag == "" {
+		inTag = "socks-in"
+	}
+	if targetOutboundTag != "" {
+		routing, _ := doc["routing"].(map[string]any)
+		if routing == nil {
+			routing = map[string]any{"domainStrategy": "AsIs"}
+		}
+		routing["rules"] = []any{
+			map[string]any{
+				"type":        "field",
+				"inboundTag":  []string{inTag},
+				"outboundTag": targetOutboundTag,
+			},
+		}
+		doc["routing"] = routing
+	}
+	return json.MarshalIndent(doc, "", "  ")
+}
+
 // SingBoxProxyOutbounds extracts the concrete proxy outbounds (vless, hysteria2)
 // from a JSON profile emitted by core/compile.Subscribe.
 func SingBoxProxyOutbounds(rawProfile []byte) ([]SingBoxOutbound, error) {
@@ -331,8 +452,9 @@ func InjectSingBoxXHTTPOutbound(rawProfile []byte, socksPort uint16) ([]byte, er
 
 // Hy2LinkToConfig validates a hysteria2:// URI emitted by
 // core/compile.Subscribe and renders a Hysteria2 CLI client JSON config
-// listening on 127.0.0.1:socksPort.
-func Hy2LinkToConfig(rawLink string, socksPort uint16) ([]byte, error) {
+// listening on 127.0.0.1:socksPort. When caPath is non-empty, it is set as
+// tls.ca without emitting insecure.
+func Hy2LinkToConfig(rawLink string, socksPort uint16, caPath ...string) ([]byte, error) {
 	if socksPort == 0 {
 		return nil, errors.New("compat: socksPort must be non-zero")
 	}
@@ -362,6 +484,11 @@ func Hy2LinkToConfig(rawLink string, socksPort uint16) ([]byte, error) {
 		"socks5": map[string]any{
 			"listen": fmt.Sprintf("127.0.0.1:%d", socksPort),
 		},
+	}
+	if len(caPath) > 0 && caPath[0] != "" {
+		cfg["tls"] = map[string]any{
+			"ca": caPath[0],
+		}
 	}
 	return json.MarshalIndent(cfg, "", "  ")
 }
