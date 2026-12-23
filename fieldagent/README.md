@@ -22,6 +22,9 @@ of the VPN client, does not enable a VPN and changes no network setting.
   configuration. New behaviour ships as a signed binary.
 * Probes refuse loopback, private, link-local and carrier-NAT destinations, so
   the agent cannot be used to look into a tester's home network.
+* A tunnel check only asks the node for a public IP literal (`addr`, or the URL
+  host), never a name the node would resolve, and no download follows redirects.
+  Team nodes must not override that destination from the sniffed SNI or Host.
 * The only program a running agent starts is its own replacement, after its
   signed size and SHA-256 match. Installation and removal additionally call the
   OS scheduler (`schtasks.exe`, `systemctl --user`) with fixed arguments; removal
@@ -62,7 +65,7 @@ See [checks.example.json](checks.example.json). `count` repeats a check.
 | `udp` | `addr` | echo of a 32-byte datagram (`fieldcollector serve -udp-echo-port`) |
 | `quic` | `addr`, `sni`, `alpn` (default `h3`) | QUIC handshake |
 | `https` | `url`, `max_bytes`, `addr` (dial override), `sni`, `insecure` | download; partial byte count is kept on failure |
-| `tunnel` | `node`, `url`, `max_bytes`, `insecure` | download through a `vless`, `trojan`, `hysteria2` or `shadowsocks` node |
+| `tunnel` | `node`, `url`, `max_bytes`, `addr` (`ip:port`, required if the URL host is a name), `insecure` | download through a `vless`, `trojan`, `hysteria2` or `shadowsocks` node |
 
 A tunnel check carries the node credential to every tester: use dedicated test
 credentials and rotate them.

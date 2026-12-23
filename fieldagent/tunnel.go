@@ -71,6 +71,25 @@ func (n Node) outbound() map[string]any {
 	return ob
 }
 
+// tunnelDest is the address the node is asked to connect to: the check's addr,
+// or else the URL's host. It must be an IP literal. A name would be resolved by
+// the node, where the agent cannot see whether it leads to an internal address.
+// Redirects are never followed (see download).
+func (c Check) tunnelDest() (netip.AddrPort, error) {
+	if c.Addr != "" {
+		return netip.ParseAddrPort(c.Addr)
+	}
+	u, err := url.Parse(c.URL)
+	if err != nil {
+		return netip.AddrPort{}, err
+	}
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[u.Scheme]
+	}
+	return netip.ParseAddrPort(net.JoinHostPort(u.Hostname(), port))
+}
+
 // tunnel downloads c.URL through an in-process outbound. It opens no local
 // listener and changes no system setting.
 func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
@@ -81,15 +100,12 @@ func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
 		return err
 	}
 	server := netip.MustParseAddr(c.Node.Server)
-	u, err := url.Parse(c.URL)
-	if err != nil {
-		return err
+	dest, err := c.tunnelDest()
+	if err != nil || dest.Addr().Zone() != "" {
+		return errBlocked
 	}
-	if !p.AllowPrivate {
-		// The URL is fetched by the node; still refuse private literals.
-		if ip, err := netip.ParseAddr(u.Hostname()); !publicAddr(server) || (err == nil && !publicAddr(ip)) || u.Hostname() == "localhost" {
-			return errBlocked
-		}
+	if !p.AllowPrivate && (!publicAddr(server) || !publicAddr(dest.Addr())) {
+		return errBlocked
 	}
 	raw, err := json.Marshal(map[string]any{
 		"log":       map[string]any{"disabled": true},
@@ -114,8 +130,9 @@ func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
 	tr := &http.Transport{
 		DisableKeepAlives: true,
 		TLSClientConfig:   &tls.Config{InsecureSkipVerify: c.Insecure}, //nolint:gosec // signed per check
-		DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
-			return ob.DialContext(ctx, N.NetworkTCP, M.ParseSocksaddr(addr))
+		// The URL keeps its host name for TLS and HTTP; the node gets dest.
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return ob.DialContext(ctx, N.NetworkTCP, M.SocksaddrFromNetIP(dest))
 		},
 	}
 	return p.download(ctx, tr, c, r)

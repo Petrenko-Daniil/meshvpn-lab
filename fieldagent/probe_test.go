@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,6 +95,19 @@ func TestProbes(t *testing.T) {
 		},
 		{ID: "refused", Type: "tcp", Addr: "127.0.0.1:" + strconv.Itoa(freePort(t))},
 	}
+	// Through the node: a redirect is not followed, and a host name in the URL
+	// is never resolved there, the node gets addr.
+	var followed atomic.Int32
+	inner := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { followed.Add(1) }))
+	defer inner.Close()
+	redirect := httptest.NewServer(http.RedirectHandler(inner.URL, http.StatusFound))
+	defer redirect.Close()
+	through := checks[5]
+	through.ID, through.URL = "redirect", redirect.URL
+	named := checks[5]
+	named.ID, named.URL, named.Addr = "named", "https://no-such-host.invalid/", addr
+	checks = append(checks, through, named)
+
 	res, used := (&fieldagent.Prober{AllowPrivate: true}).Run(context.Background(), checks, fieldagent.MaxRunBytes)
 	for _, r := range res[:6] {
 		if !r.OK {
@@ -103,11 +117,17 @@ func TestProbes(t *testing.T) {
 	if res[0].Successes != 3 || res[1].CertSHA == "" || res[3].CertSHA == "" {
 		t.Errorf("details: %+v", res)
 	}
-	if res[4].Bytes != 40_000 || res[5].Bytes != 50_000 || used != 90_000 {
+	if res[4].Bytes != 40_000 || res[5].Bytes != 50_000 {
 		t.Errorf("byte limits: https %d tunnel %d used %d", res[4].Bytes, res[5].Bytes, used)
 	}
 	if res[6].OK || res[6].Error != "refused" {
 		t.Errorf("refused: %+v", res[6])
+	}
+	if !res[7].OK || res[7].Status != http.StatusFound || followed.Load() != 0 {
+		t.Errorf("redirect: %+v, followed %d", res[7], followed.Load())
+	}
+	if !res[8].OK || res[8].Bytes != 50_000 || used != 140_000+res[7].Bytes {
+		t.Errorf("named: %+v, used %d", res[8], used)
 	}
 }
 
@@ -162,6 +182,20 @@ func TestPrivateDestinationsBlocked(t *testing.T) {
 		fieldagent.Check{ID: "tun", Type: "tunnel", URL: "http://192.168.1.1/", MaxBytes: 1,
 			Node: &fieldagent.Node{Protocol: "trojan", Server: "192.168.1.2", Port: 443, Secret: "x"}},
 	)
+	// Tunnel targets: names the node would resolve, and internal addresses.
+	node := &fieldagent.Node{Protocol: "trojan", Server: "192.0.2.2", Port: 443, Secret: "x"}
+	for i, target := range [][2]string{
+		{"http://internal.example.com/", ""},
+		{"http://localhost/", ""},
+		{"http://127.1/", ""},
+		{"http://[::ffff:10.0.0.1]/", ""},
+		{"https://www.example.com/", "10.0.0.1:443"},
+		{"https://www.example.com/", "internal.example.com:443"},
+		{"https://192.0.2.1/", "127.0.0.1:443"},
+	} {
+		checks = append(checks, fieldagent.Check{ID: "t" + strconv.Itoa(i), Type: "tunnel",
+			URL: target[0], Addr: target[1], MaxBytes: 1, TimeoutMS: 1000, Node: node})
+	}
 	res, _ := (&fieldagent.Prober{}).Run(context.Background(), checks, 1000)
 	for _, r := range res {
 		if r.OK || r.Error != "blocked_destination" {

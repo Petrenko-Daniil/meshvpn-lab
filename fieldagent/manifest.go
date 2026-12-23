@@ -66,7 +66,8 @@ type Manifest struct {
 type Check struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
-	// Addr is host:port (tcp, tls, udp, quic; optional dial override for https).
+	// Addr is host:port (tcp, tls, udp, quic; optional dial override for https
+	// and tunnel, where it must be ip:port).
 	Addr string   `json:"addr,omitempty"`
 	SNI  string   `json:"sni,omitempty"`
 	ALPN []string `json:"alpn,omitempty"`
@@ -246,6 +247,9 @@ func (c Check) validate() error {
 		if c.Node == nil || c.MaxBytes == 0 ||
 			(!strings.HasPrefix(c.URL, "https://") && !strings.HasPrefix(c.URL, "http://")) {
 			return errors.New("node, url and max_bytes required")
+		}
+		if _, err := c.tunnelDest(); err != nil {
+			return errors.New("tunnel: addr or the url host must be an IP literal")
 		}
 		return c.Node.validate()
 	default:

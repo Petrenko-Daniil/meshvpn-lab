@@ -233,8 +233,12 @@ func TestManifestLimits(t *testing.T) {
 		"bytes":     with(func(c *fieldagent.Check) { c.MaxBytes = fieldagent.MaxCheckBytes + 1 }),
 		"type":      with(func(c *fieldagent.Check) { c.Type = "shell" }),
 		"node name": with(func(c *fieldagent.Check) {
-			c.Type, c.URL, c.MaxBytes = fieldagent.CheckTunnel, "https://example.com/", 1
+			c.Type, c.URL, c.MaxBytes = fieldagent.CheckTunnel, "https://192.0.2.1/", 1
 			c.Node = &fieldagent.Node{Protocol: "ssh", Server: "192.0.2.1", Port: 22, Secret: "x"}
+		}),
+		"tunnel host name": with(func(c *fieldagent.Check) {
+			c.Type, c.Addr, c.URL, c.MaxBytes = fieldagent.CheckTunnel, "", "https://example.com/", 1
+			c.Node = &fieldagent.Node{Protocol: "trojan", Server: "192.0.2.1", Port: 443, Secret: "x"}
 		}),
 		"lifetime": long,
 		"interval": fast,
