@@ -131,7 +131,12 @@ func (e *e2e) program(exe, answers string, args ...string) string {
 	cmd.Dir = filepath.Dir(exe)
 	cmd.Stdin = strings.NewReader(answers)
 	out, err := cmd.CombinedOutput()
-	e.t.Logf("%s %v:\n%s", filepath.Base(exe), args, out)
+	// Without the consent texts, which would bury the failure.
+	said := string(out)
+	if i := strings.LastIndex(said, "нажмите Enter: "); i >= 0 {
+		said = said[i:]
+	}
+	e.t.Logf("%s %v:\n%s", filepath.Base(exe), args, said)
 	if err != nil {
 		e.t.Fatalf("%v: %v", args, err)
 	}
@@ -141,6 +146,41 @@ func (e *e2e) program(exe, answers string, args ...string) string {
 func schtasks(args ...string) (string, error) {
 	out, err := exec.Command("schtasks.exe", args...).CombinedOutput() //nolint:gosec // fixed tool
 	return string(bytes.ReplaceAll(out, []byte{0}, nil)), err
+}
+
+// annotate shows text on the run's page: the full job log needs a sign-in.
+func annotate(level, title, text string) {
+	text = strings.NewReplacer("%", "%25", "\r", "", "\n", "%0A").Replace(text)
+	fmt.Printf("\n::%s title=%s::%s\n", level, title, text)
+}
+
+// task reads one property of the registered task as Windows sees it. The XML
+// export is no use for this: it leaves out values that are the default.
+func task(property string) string {
+	out, err := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", //nolint:gosec // fixed tool
+		"(Get-ScheduledTask -TaskName '"+fieldagent.TaskName+"')."+property).CombinedOutput()
+	if err != nil {
+		return fmt.Sprintf("%v: %s", err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func taskStatus() string {
+	q, _ := schtasks("/Query", "/TN", fieldagent.TaskName, "/V", "/FO", "LIST")
+	var keep []string
+	for _, l := range strings.Split(q, "\n") {
+		if l = strings.TrimSpace(l); strings.HasPrefix(l, "Last ") || strings.HasPrefix(l, "Status") ||
+			strings.HasPrefix(l, "Logon Mode") || strings.HasPrefix(l, "Task To Run") || strings.HasPrefix(l, "Run As") {
+			keep = append(keep, l)
+		}
+	}
+	return strings.Join(keep, "\n")
+}
+
+func tail(dir string) string {
+	b, _ := os.ReadFile(filepath.Join(dir, "agent.log")) //nolint:gosec // test files
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	return strings.Join(lines[max(len(lines)-25, 0):], "\n")
 }
 
 func (e *e2e) reports() []fieldagent.Report {
@@ -167,26 +207,28 @@ func logHas(dir, text string) bool {
 }
 
 // lifecycle installs build 1, updates to 2, survives the broken build 3 and
-// returns the installed executable.
+// returns the installed executable. level is the task's effective run level.
 func (e *e2e) lifecycle(dir, level, answers string, extended bool, installArgs ...string) string {
 	t := e.t
 	exe := filepath.Join(dir, "fieldagent.exe")
 	t.Cleanup(func() {
+		// Before the task is removed.
+		if t.Failed() {
+			annotate("error", t.Name()+" state", fmt.Sprintf("%s\nagent.log:\n%s\nreports: %+v", taskStatus(), tail(dir), e.reports()))
+		}
 		_, _ = schtasks("/End", "/TN", fieldagent.TaskName)
 		_, _ = schtasks("/Delete", "/F", "/TN", fieldagent.TaskName)
-		if t.Failed() {
-			b, _ := os.ReadFile(filepath.Join(dir, "agent.log")) //nolint:gosec // test files
-			t.Logf("agent.log:\n%s", b)
-		}
 	})
 	e.publish(2, fieldagent.Check{ID: "tcp", Type: fieldagent.CheckTCP, Addr: e.tcp})
 	e.program(filepath.Join(e.download, "fieldagent.exe"), answers, installArgs...)
 	if !bytes.Equal(e.read(exe), e.bins[1]) {
 		t.Fatal("build 1 is not installed")
 	}
-	xml, err := schtasks("/Query", "/TN", fieldagent.TaskName, "/XML")
-	if err != nil || !strings.Contains(xml, level) {
-		t.Fatalf("task: %v\n%s", err, xml)
+	if got := task("Principal.RunLevel"); got != level {
+		t.Fatalf("task run level %q, want %q", got, level)
+	}
+	if got := task("Principal.LogonType"); got != "Interactive" {
+		t.Fatalf("task logon type %q", got)
 	}
 
 	// Let the Task Scheduler start the program. A runner without an
@@ -197,10 +239,10 @@ func (e *e2e) lifecycle(dir, level, answers string, extended bool, installArgs .
 		time.Sleep(3 * time.Second)
 		byTask = logHas(dir, "downloading build 2")
 	}
-	if !byTask {
-		q, _ := schtasks("/Query", "/TN", fieldagent.TaskName, "/V", "/FO", "LIST")
-		fmt.Printf("::warning title=Task Scheduler::the task did not start on this runner; runs are started directly\n")
-		t.Log(q)
+	if byTask {
+		annotate("notice", t.Name(), "started by the Task Scheduler\n"+taskStatus())
+	} else {
+		annotate("warning", t.Name(), "the task did not start on this runner; runs are started directly\n"+taskStatus())
 	}
 	drive := func(what string, done func() bool) {
 		t.Helper()
@@ -253,7 +295,7 @@ func TestE2ENormal(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", local)
 	dir := filepath.Join(local, fieldagent.TaskName)
 	downloaded := filepath.Join(e.download, "fieldagent.exe")
-	exe := e.lifecycle(dir, "LeastPrivilege", "да\n", false, "install")
+	exe := e.lifecycle(dir, "Limited", "да\n", false, "install")
 
 	// Uninstall from the downloaded file while a run is in progress.
 	_, _ = schtasks("/Run", "/TN", fieldagent.TaskName)
@@ -275,7 +317,7 @@ func TestE2EExtended(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := newE2E(t)
-	exe := e.lifecycle(dir, "HighestAvailable", "да\nразрешаю\n", true, "install", "-extended")
+	exe := e.lifecycle(dir, "Highest", "да\nразрешаю\n", true, "install", "-extended")
 	guard := fieldagent.NewGuard()
 	for _, p := range []string{dir, exe} {
 		if err := guard.Verify(p); err != nil {
