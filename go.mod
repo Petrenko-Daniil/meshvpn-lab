@@ -3,6 +3,8 @@ module meshvpn.local/lab
 go 1.27.5
 
 require (
+	github.com/sagernet/quic-go v0.61.0-sing-box-mod.16
+	github.com/sagernet/sing v0.9.7-0.20261206004712-46da6330808e
 	meshvpn.local/client v0.0.0
 	meshvpn.local/core v0.0.0
 	meshvpn.local/engine v0.0.0

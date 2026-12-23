@@ -1,0 +1,17 @@
+{
+  "interval_sec": 3600,
+  "checks": [
+    {"id": "node-tcp", "type": "tcp", "addr": "192.0.2.10:443", "count": 5},
+    {"id": "node-tls", "type": "tls", "addr": "192.0.2.10:443", "sni": "www.example.com", "alpn": ["h2"]},
+    {"id": "node-udp", "type": "udp", "addr": "192.0.2.10:18444", "count": 10, "timeout_ms": 3000},
+    {"id": "node-quic", "type": "quic", "addr": "192.0.2.10:443", "sni": "www.example.com"},
+    {"id": "download", "type": "https", "url": "https://www.example.com/file", "addr": "192.0.2.10:443", "max_bytes": 1048576, "timeout_ms": 20000},
+    {
+      "id": "tunnel", "type": "tunnel", "url": "https://www.example.com/file", "max_bytes": 1048576, "timeout_ms": 20000,
+      "node": {
+        "protocol": "hysteria2", "server": "192.0.2.20", "port": 443,
+        "secret": "replace-with-a-test-only-password", "sni": "www.example.com"
+      }
+    }
+  ]
+}
