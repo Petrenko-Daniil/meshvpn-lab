@@ -14,7 +14,17 @@ import (
 	"time"
 
 	"meshvpn.local/client/enroll"
+	"meshvpn.local/core/cbor"
+	"meshvpn.local/core/chain"
+	"meshvpn.local/core/creds"
+	"meshvpn.local/core/crypto"
+	"meshvpn.local/core/hlc"
+	corenode "meshvpn.local/core/node"
+	"meshvpn.local/core/oplog"
 	csync "meshvpn.local/core/sync"
+	"meshvpn.local/server/authority"
+	"meshvpn.local/server/config"
+	srvnode "meshvpn.local/server/node"
 )
 
 // Issue #23: the network must keep working while any one authority is
@@ -130,12 +140,367 @@ func runAuthorityFailoverLoopback(t *testing.T, liveIdx int, reqTimeout, bound t
 	t.Logf("Update: status=%s in %s", updRes.Status, updElapsed)
 }
 
-// TestAuthorityFailoverNodeSyncGap is a placeholder for the node side of
-// issue #23. It is skipped: this fixture does not build a node entity in the
-// trust chain nor a meshbox ServerEngine, so srvnode.Daemon.SyncOnce
-// (server/node/daemon.go) is not exercised against several authorities here.
+// TestAuthorityFailoverNodeSyncGap closes the node-side gap noted in issue
+// #23 and ADR-0042/0043: a node must keep syncing/serving while at least one
+// authority is reachable. It builds a node entity in the trust chain, three
+// independent authority.Server instances sharing identical chain/oplog
+// content (loopback, no real network or VPN), and drives server/node.Daemon
+// against all three with a fake ServerEngine standing in for meshbox so
+// Engine.Apply (what would serve bundles to a client in production) can be
+// observed directly.
+//
+//  1. All three authorities up: SyncOnce succeeds and applies a DesiredNode.
+//  2. Two authorities killed, including the one the node is currently synced
+//     through (list index 0): the store behind the sole survivor changes, and
+//     SyncOnce must keep succeeding and keep compiling/applying through it.
+//  3. The two killed authorities come back (same pinned address, caught up to
+//     the survivor's current chain/ops) and the previously-sole survivor goes
+//     down instead: SyncOnce must still succeed, now served by the recovered
+//     authorities, proving the node resyncs once an authority is reachable
+//     again.
 func TestAuthorityFailoverNodeSyncGap(t *testing.T) {
-	t.Skip("GAP (issue #23): node SyncOnce failover with one live authority is not covered by a loopback e2e test yet; needs a node entity in the chain and a ServerEngine in this fixture")
+	clk := &popE2EClock{}
+	clk.ms.Store(time.Now().UnixMilli())
+
+	root := mustTestEd25519Key(t, 0xb0)
+	admin := mustTestEd25519Key(t, 0xb1)
+	issuer := mustTestEd25519Key(t, 0xb2)
+	auth1Sign := mustTestEd25519Key(t, 0xb3)
+	auth2Sign := mustTestEd25519Key(t, 0xb4)
+	auth3Sign := mustTestEd25519Key(t, 0xb5)
+	nodeSign := mustTestEd25519Key(t, 0xb6)
+	var nodeBoxSK crypto.BoxPrivateKey
+	copy(nodeBoxSK[:], bytes.Repeat([]byte{0xb7}, 32))
+	nodeBoxPK := nodeBoxSK.Public()
+
+	mkID := func(k crypto.PrivateKey) [32]byte {
+		p := k.Public()
+		raw, err := creds.NodeID(p[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out [32]byte
+		copy(out[:], raw)
+		return out
+	}
+	mkDef := func(k crypto.PrivateKey, role uint8, weight uint16, scopes ...string) *chain.KeyDef {
+		p := k.Public()
+		return &chain.KeyDef{Type: chain.KeyTypeEd25519, Public: p[:], Role: role, Weight: weight, Scopes: scopes}
+	}
+
+	auth1ID := mkID(auth1Sign)
+	auth2ID := mkID(auth2Sign)
+	auth3ID := mkID(auth3Sign)
+	nodeID := mkID(nodeSign)
+
+	gen := &chain.AUM{
+		Version: 1, Kind: chain.KindGenesis,
+		Key:     mkDef(root, chain.RoleRoot, 100, chain.ScopeChain),
+		Params:  &chain.Params{NetworkName: "node-failover-e2e", ChainThreshold: 100},
+		Created: 2000,
+	}
+	if err := gen.Sign(root); err != nil {
+		t.Fatal(err)
+	}
+	genRaw, err := gen.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	netID, _ := gen.Hash()
+
+	addAdmin := &chain.AUM{
+		Version: 1, Kind: chain.KindAddKey, Prev: netID[:],
+		Key:     mkDef(admin, chain.RoleAdmin, 10, "network:write", "nodes:write"),
+		Created: 2001,
+	}
+	if err := addAdmin.Sign(root); err != nil {
+		t.Fatal(err)
+	}
+	addAdminRaw, err := addAdmin.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1, _ := addAdmin.Hash()
+
+	addIss := &chain.AUM{
+		Version: 1, Kind: chain.KindAddKey, Prev: h1[:],
+		Key:     mkDef(issuer, chain.RoleService, 0, "awg:lease", "bundle:issue"),
+		Created: 2002,
+	}
+	if err := addIss.Sign(root); err != nil {
+		t.Fatal(err)
+	}
+	addIssRaw, err := addIss.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _ := addIss.Hash()
+
+	aums := [][]byte{genRaw, addAdminRaw, addIssRaw}
+
+	adminPub := admin.Public()
+	adminKID := chain.KeyIDOf(chain.KeyTypeEd25519, adminPub[:])
+	var ops [][]byte
+	var prevOp []byte
+	var opSeq uint64
+	addOp := func(st *csync.MemStore, entType uint8, entID []byte, fields map[uint64]any) {
+		opSeq++
+		f := make(map[uint64]cbor.RawMessage, len(fields))
+		for k, v := range fields {
+			b, err := cbor.Marshal(v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f[k] = b
+		}
+		op := &oplog.Op{
+			Version:      1,
+			Network:      netID[:],
+			Author:       oplog.SignerID{Key: adminKID[:], Incarnation: 1},
+			Seq:          opSeq,
+			PrevByAuthor: prevOp,
+			TrustHead:    head[:],
+			Time:         hlc.New(clk.Now()+int64(opSeq), 0).Uint64(),
+			Body: oplog.OpBody{
+				Entity: oplog.EntityRef{Type: entType, ID: entID},
+				Action: oplog.ActionPut,
+				Fields: f,
+			},
+		}
+		if err := op.Sign(admin); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := op.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, _ := op.Hash()
+		prevOp = h[:]
+		ops = append(ops, raw)
+		if st != nil {
+			if _, ierr := st.IngestOp(netID, raw); ierr != nil {
+				t.Fatal(ierr)
+			}
+		}
+	}
+
+	a1Pub := auth1Sign.Public()
+	a2Pub := auth2Sign.Public()
+	a3Pub := auth3Sign.Public()
+	nodePub := nodeSign.Public()
+
+	newStore := func() *csync.MemStore {
+		st := csync.NewMemStore()
+		for _, a := range aums {
+			if _, _, aerr := st.AddAUM(a); aerr != nil {
+				t.Fatal(aerr)
+			}
+		}
+		for _, op := range ops {
+			if _, ierr := st.IngestOp(netID, op); ierr != nil {
+				t.Fatal(ierr)
+			}
+		}
+		return st
+	}
+	// cloneStoreUpTo copies every AUM on the chain path to head and every op
+	// currently known to src into a fresh MemStore, so a revived authority
+	// starts caught up with whatever the survivor has accumulated.
+	cloneStoreUpTo := func(src *csync.MemStore) *csync.MemStore {
+		dst := csync.NewMemStore()
+		path, perr := src.ChainPath(head)
+		if perr != nil {
+			t.Fatal(perr)
+		}
+		for _, raw := range path {
+			if _, _, aerr := dst.AddAUM(raw); aerr != nil {
+				t.Fatal(aerr)
+			}
+		}
+		for _, h := range src.OpHashes() {
+			copies, ok := src.GetOps(h)
+			if !ok {
+				continue
+			}
+			for _, raw := range copies {
+				if _, ierr := dst.IngestOp(netID, raw); ierr != nil {
+					t.Fatal(ierr)
+				}
+			}
+		}
+		return dst
+	}
+
+	// Build the authority and node EntityNode ops once; newStore() below
+	// replays the full ops list into each authority's own MemStore, so all
+	// three start out with identical chain/oplog content.
+	addOp(nil, oplog.EntityNode, auth1ID[:], map[uint64]any{oplog.NodeSignKey: a1Pub[:], oplog.NodeRoles: []string{"authority"}})
+	addOp(nil, oplog.EntityNode, auth2ID[:], map[uint64]any{oplog.NodeSignKey: a2Pub[:], oplog.NodeRoles: []string{"authority"}})
+	addOp(nil, oplog.EntityNode, auth3ID[:], map[uint64]any{oplog.NodeSignKey: a3Pub[:], oplog.NodeRoles: []string{"authority"}})
+	addOp(nil, oplog.EntityNode, nodeID[:], map[uint64]any{oplog.NodeSignKey: nodePub[:], oplog.NodeBoxKey: nodeBoxPK[:]})
+
+	st1 := newStore()
+	st2 := newStore()
+	st3 := newStore()
+
+	master := bytes.Repeat([]byte{0xc0}, 32)
+	credSec, _ := creds.CredSecret(master, netID[:], 1)
+	pseudoSec, _ := creds.PseudoSecret(master, netID[:])
+	var sec authority.SecretsSnapshot
+	sec.SecretGen = 1
+	sec.HasCredSecret = true
+	sec.HasPseudoSecret = true
+	copy(sec.CredSecret[:], credSec)
+	copy(sec.PseudoSecret[:], pseudoSec)
+
+	limits := csync.DefaultRateLimits()
+	limits.GetBundle = csync.RateLimitRule{RatePerMin: 600, Burst: 100}
+
+	type authInst struct {
+		srv  *authority.Server
+		addr string
+	}
+	startAuth := func(addr string, id [32]byte, sign crypto.PrivateKey, st *csync.MemStore) *authInst {
+		t.Helper()
+		if addr == "" {
+			addr = "127.0.0.1:0"
+		}
+		srv, serr := authority.NewServer(authority.ServerConfig{
+			NetworkID:     netID,
+			AuthorityID:   id,
+			SignKey:       sign,
+			IssuerKey:     issuer,
+			ListenAddr:    addr,
+			Store:         st,
+			Clock:         clk,
+			Rand:          popE2ERand{},
+			RateLimiter:   csync.NewRateLimiter(clk, limits),
+			Secrets:       sec,
+			LeaseInterval: -1,
+		})
+		if serr != nil {
+			t.Fatal(serr)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		if serr := srv.Start(ctx); serr != nil {
+			t.Fatal(serr)
+		}
+		t.Cleanup(func() { _ = srv.Close() })
+		return &authInst{srv: srv, addr: srv.Addr()}
+	}
+
+	auth1Addr := "127.0.0.1:" + fmt.Sprintf("%d", subE2EFreeTCPPort(t))
+	auth2Addr := "127.0.0.1:" + fmt.Sprintf("%d", subE2EFreeTCPPort(t))
+
+	auth1 := startAuth(auth1Addr, auth1ID, auth1Sign, st1)
+	auth2 := startAuth(auth2Addr, auth2ID, auth2Sign, st2)
+	auth3 := startAuth("", auth3ID, auth3Sign, st3)
+
+	peer1 := config.AuthorityPeer{URL: "https://" + auth1.addr, SignKey: hex.EncodeToString(a1Pub[:])}
+	peer2 := config.AuthorityPeer{URL: "https://" + auth2.addr, SignKey: hex.EncodeToString(a2Pub[:])}
+	peer3 := config.AuthorityPeer{URL: "https://" + auth3.addr, SignKey: hex.EncodeToString(a3Pub[:])}
+	peers := []config.AuthorityPeer{peer1, peer2, peer3}
+
+	eng := newNodeGapFakeEngine()
+	nd, err := srvnode.NewDaemon(srvnode.Config{
+		NetworkID:    netID,
+		NodeID:       nodeID,
+		SignKey:      nodeSign,
+		BoxKey:       nodeBoxSK,
+		Authorities:  peers,
+		PollInterval: time.Hour, // driven manually via SyncOnce in this test
+		StateDir:     t.TempDir(),
+		Engine:       eng,
+		Compiler:     &srvnode.DefaultCompiler{},
+		Clock:        clk,
+		Rand:         popE2ERand{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = nd.Close() })
+
+	ctx := context.Background()
+
+	// 1. All three authorities up: SyncOnce succeeds through the first one
+	// tried (index 0, auth1) and compiles/applies a DesiredNode.
+	if err := nd.SyncOnce(ctx); err != nil {
+		t.Fatalf("SyncOnce with all three authorities up failed: %v", err)
+	}
+	if n := eng.count(); n != 1 {
+		t.Fatalf("Engine.Apply count after first SyncOnce = %d, want 1", n)
+	}
+
+	// 2. Kill two authorities, including auth1 (index 0, the one the node is
+	// currently synced through). Only auth3 survives. Change auth3's store so
+	// a fresh sync still compiles and applies.
+	auth1.srv.Close()
+	auth2.srv.Close()
+
+	addOp(st3, oplog.EntityUser, bytes.Repeat([]byte{0xc1}, 16), map[uint64]any{
+		oplog.UserStatus:  uint64(1),
+		oplog.UserCredGen: uint64(0),
+	})
+	auth3.srv.InvalidateBundles()
+
+	for i := range 3 {
+		if err := nd.SyncOnce(ctx); err != nil {
+			t.Fatalf("SyncOnce(%d) with only auth3 reachable failed: %v", i, err)
+		}
+	}
+	if n := eng.count(); n < 2 {
+		t.Fatalf("Engine.Apply count while degraded = %d, want at least 2 (node must keep compiling/serving)", n)
+	}
+
+	// 3. Bring auth1 and auth2 back on their original pinned addresses,
+	// caught up to auth3's current chain/ops, then take auth3 down. SyncOnce
+	// must still succeed, now served by the recovered authorities, proving
+	// the node resyncs once an authority is reachable again.
+	st1Revived := cloneStoreUpTo(st3)
+	st2Revived := cloneStoreUpTo(st3)
+	auth1 = startAuth(auth1Addr, auth1ID, auth1Sign, st1Revived)
+	auth2 = startAuth(auth2Addr, auth2ID, auth2Sign, st2Revived)
+	auth3.srv.Close()
+
+	beforeRecover := eng.count()
+	if err := nd.SyncOnce(ctx); err != nil {
+		t.Fatalf("SyncOnce after reviving auth1/auth2 (auth3 down) failed: %v", err)
+	}
+	if eng.count() < beforeRecover {
+		t.Fatalf("Engine.Apply count regressed after recovery: before=%d after=%d", beforeRecover, eng.count())
+	}
+}
+
+// nodeGapFakeEngine is a minimal corenode.ServerEngine stand-in for meshbox,
+// used to observe Engine.Apply (bundle compile+serve, in production) without
+// any real network or VPN data plane.
+type nodeGapFakeEngine struct {
+	mu      sync.Mutex
+	applied []corenode.DesiredNode
+}
+
+func newNodeGapFakeEngine() *nodeGapFakeEngine { return &nodeGapFakeEngine{} }
+
+func (e *nodeGapFakeEngine) Apply(_ context.Context, d corenode.DesiredNode) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.applied = append(e.applied, d.Clone())
+	return nil
+}
+
+func (e *nodeGapFakeEngine) KillSessions(context.Context, string) (int, error) { return 0, nil }
+
+func (e *nodeGapFakeEngine) Sessions(context.Context) ([]corenode.SessionInfo, error) {
+	return nil, nil
+}
+
+func (e *nodeGapFakeEngine) Close() error { return nil }
+
+func (e *nodeGapFakeEngine) count() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return len(e.applied)
 }
 
 // refusedLoopbackAuthority returns an https URL whose port is closed, so a
