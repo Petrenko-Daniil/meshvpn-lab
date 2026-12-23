@@ -31,18 +31,18 @@ func execTool(name string, args ...string) error {
 	return nil
 }
 
-// Schtasks registers a per-user task of the Windows Task Scheduler.
-type Schtasks struct{ run runner }
+// Schtasks registers a task of the Windows Task Scheduler for the current
+// user.
+type Schtasks struct {
+	// Highest runs the task with the user's highest rights (extended mode).
+	Highest bool
+	run     runner
+}
 
 // NewSchtasks returns the Windows scheduler.
-func NewSchtasks() Schtasks { return Schtasks{execTool} }
+func NewSchtasks(highest bool) Schtasks { return Schtasks{Highest: highest, run: execTool} }
 
-func schtasksPath() string {
-	if root := os.Getenv("SystemRoot"); root != "" {
-		return filepath.Join(root, "System32", "schtasks.exe")
-	}
-	return "schtasks.exe"
-}
+func schtasksPath() string { return filepath.Join(systemDir(), "schtasks.exe") }
 
 func xmlText(s string) string {
 	var b strings.Builder
@@ -52,18 +52,23 @@ func xmlText(s string) string {
 
 // taskXML describes the task. An XML definition is needed because the
 // command-line form does not start tasks on battery power.
-func taskXML(userName, exe string) string {
+func taskXML(user, exe string, highest bool) string {
+	level := "LeastPrivilege"
+	if highest {
+		level = "HighestAvailable"
+	}
+	dir := exe[:max(strings.LastIndexAny(exe, `\/`), 0)]
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>MeshVPN network field test (consented). Uninstall: run the downloaded program again.</Description></RegistrationInfo>
   <Triggers>
     <TimeTrigger>
-      <Repetition><Interval>PT%dM</Interval></Repetition>
       <StartBoundary>2020-01-01T00:00:00</StartBoundary>
+      <Repetition><Interval>PT%dM</Interval></Repetition>
     </TimeTrigger>
   </Triggers>
   <Principals>
-    <Principal id="Author"><UserId>%s</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal>
+    <Principal id="Author"><UserId>%s</UserId><LogonType>InteractiveToken</LogonType><RunLevel>%s</RunLevel></Principal>
   </Principals>
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
@@ -72,19 +77,20 @@ func taskXML(userName, exe string) string {
     <StartWhenAvailable>true</StartWhenAvailable>
     <ExecutionTimeLimit>PT30M</ExecutionTimeLimit>
   </Settings>
-  <Actions Context="Author"><Exec><Command>%s</Command><Arguments>run</Arguments></Exec></Actions>
+  <Actions Context="Author"><Exec><Command>%s</Command><Arguments>run</Arguments><WorkingDirectory>%s</WorkingDirectory></Exec></Actions>
 </Task>
-`, periodMinutes, xmlText(userName), xmlText(exe))
+`, periodMinutes, xmlText(user), level, xmlText(exe), xmlText(dir))
 }
 
 // Register creates or replaces the task.
 func (s Schtasks) Register(exe, dir string) error {
+	// The SID, not the name: it needs no lookup and fits every account type.
 	u, err := user.Current()
 	if err != nil {
 		return err
 	}
 	b := []byte{0xff, 0xfe}
-	for _, r := range utf16.Encode([]rune(taskXML(u.Username, exe))) {
+	for _, r := range utf16.Encode([]rune(taskXML(u.Uid, exe, s.Highest))) {
 		b = binary.LittleEndian.AppendUint16(b, r)
 	}
 	path := filepath.Join(dir, "task.xml")
@@ -94,9 +100,15 @@ func (s Schtasks) Register(exe, dir string) error {
 	return s.run(schtasksPath(), "/Create", "/F", "/TN", TaskName, "/XML", path)
 }
 
-// Unregister deletes the task.
+// Unregister stops a running instance and deletes the task. A task that is
+// already gone is not an error.
 func (s Schtasks) Unregister() error {
-	return s.run(schtasksPath(), "/Delete", "/F", "/TN", TaskName)
+	_ = s.run(schtasksPath(), "/End", "/TN", TaskName) // fails when not running
+	err := s.run(schtasksPath(), "/Delete", "/F", "/TN", TaskName)
+	if err != nil && s.run(schtasksPath(), "/Query", "/TN", TaskName) != nil {
+		return nil
+	}
+	return err
 }
 
 // Systemd registers a systemd user timer (Linux, used for tests).

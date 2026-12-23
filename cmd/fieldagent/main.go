@@ -37,8 +37,10 @@ func main() {
 		err = run()
 	case "selfcheck":
 		err = selfcheck(args)
+	case "netcheck":
+		err = netcheck()
 	case "", "install", "uninstall":
-		fieldagent.OpenConsole()
+		openConsole()
 		err = interactive(cmd, args)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "\nОшибка:", err)
@@ -48,11 +50,11 @@ func main() {
 			_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 		}
 	case "version":
-		fieldagent.OpenConsole()
+		openConsole()
 		fmt.Println("fieldagent build", build)
 	default:
-		fieldagent.OpenConsole()
-		err = errors.New("usage: fieldagent [install [-config fieldtest.json] | uninstall | run | version]")
+		openConsole()
+		err = errors.New("usage: fieldagent [install [-extended] [-config fieldtest.json] | uninstall | run | version]")
 		fmt.Fprintln(os.Stderr, err)
 	}
 	if err != nil {
@@ -69,20 +71,29 @@ func installDir() (string, error) {
 	return filepath.Join(home, ".local", "share", "meshvpn-fieldtest"), err
 }
 
-func installer() (fieldagent.Installer, error) {
+// installer describes the normal or, on Windows, the extended installation.
+func installer(extended bool) (fieldagent.Installer, error) {
 	var i fieldagent.Installer
-	dir, err := installDir()
-	if err != nil {
-		return i, err
-	}
 	self, err := os.Executable()
 	if err != nil {
 		return i, err
 	}
-	i = fieldagent.Installer{Dir: dir, ExeName: "fieldagent", Source: self, In: os.Stdin, Out: os.Stdout}
+	i = fieldagent.Installer{ExeName: "fieldagent", Source: self, In: os.Stdin, Out: os.Stdout}
 	if runtime.GOOS == "windows" {
-		i.ExeName, i.Scheduler = "fieldagent.exe", fieldagent.NewSchtasks()
-		return i, nil
+		i.ExeName, i.Scheduler = "fieldagent.exe", fieldagent.NewSchtasks(extended)
+		if !extended {
+			i.Dir, err = installDir()
+			return i, err
+		}
+		i.Guard = fieldagent.NewGuard()
+		i.Dir, err = fieldagent.ExtendedDir()
+		return i, err
+	}
+	if extended {
+		return i, errors.New("расширенный режим есть только на Windows")
+	}
+	if i.Dir, err = installDir(); err != nil {
+		return i, err
 	}
 	conf, err := os.UserConfigDir()
 	i.Scheduler = fieldagent.NewSystemd(filepath.Join(conf, "systemd", "user"))
@@ -90,36 +101,105 @@ func installer() (fieldagent.Installer, error) {
 }
 
 func interactive(cmd string, args []string) error {
-	i, err := installer()
+	normal, err := installer(false)
 	if err != nil {
 		return err
 	}
 	fs := flag.NewFlagSet("fieldagent "+cmd, flag.ContinueOnError)
-	config := fs.String("config", filepath.Join(filepath.Dir(i.Source), "fieldtest.json"), "tester file")
+	config := fs.String("config", filepath.Join(filepath.Dir(normal.Source), "fieldtest.json"), "tester file")
+	extended := fs.Bool("extended", false, "extended mode (administrator rights)")
+	starter := fs.String("user", "", "internal: SID of the user who started the installation")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	ext, extErr := installer(true)
+	hasExt := extErr == nil && ext.Installed()
 	if cmd == "" { // double click
 		cmd = "install"
-		if i.Installed() {
-			fmt.Printf("Тестовая программа уже установлена (%s).\n1 - удалить полностью\n2 - установить заново этот файл\nEnter - ничего не делать\n> ", i.Dir)
+		switch {
+		case normal.Installed() || hasExt:
+			dir := normal.Dir
+			if hasExt {
+				dir = ext.Dir
+			}
+			fmt.Printf("Тестовая программа уже установлена (%s).\n1 - удалить полностью\n2 - установить заново этот файл\nEnter - ничего не делать\n> ", dir)
 			// The reader must not buffer past this line: Install reads next.
 			switch readLine() {
 			case "1":
 				cmd = "uninstall"
 			case "2":
+				*extended = hasExt
 			default:
 				return nil
 			}
+		case runtime.GOOS == "windows":
+			fmt.Print("Способ установки:\nEnter - обычная, без прав администратора (рекомендуется)\n2 - расширенная, с правами администратора\n> ")
+			*extended = readLine() == "2"
 		}
 	}
 	if cmd == "uninstall" {
-		return uninstall(i)
+		if hasExt {
+			return uninstallExtended(ext)
+		}
+		return uninstall(normal)
 	}
 	if _, err := fieldagent.ParsePublicKeys(releaseKeys); err != nil {
 		return err
 	}
-	return i.Install(*config)
+	if !*extended {
+		if hasExt {
+			return errors.New("установлен расширенный режим: сначала удалите его")
+		}
+		return normal.Install(*config)
+	}
+	if extErr != nil {
+		return extErr
+	}
+	if normal.Installed() {
+		return errors.New("установлен обычный режим: сначала удалите его")
+	}
+	path, err := filepath.Abs(*config)
+	if err != nil {
+		return err
+	}
+	sid, err := fieldagent.CurrentSID()
+	if err != nil {
+		return err
+	}
+	if !fieldagent.Elevated() {
+		fmt.Println("Windows сейчас спросит разрешение администратора. Установка продолжится в новом окне.")
+		return fieldagent.RunElevated(ext.Source, "install", "-extended", "-user", sid, "-config", path)
+	}
+	// With another account's password the task would belong to that account.
+	if *starter != "" && *starter != sid {
+		return errors.New("расширенный режим возможен, только если ваша учётная запись сама является администратором")
+	}
+	ext.User = sid
+	return ext.Install(path)
+}
+
+func uninstallExtended(i fieldagent.Installer) error {
+	if !fieldagent.Elevated() {
+		fmt.Println("Для удаления Windows спросит разрешение администратора. Удаление продолжится в новом окне.")
+		return fieldagent.RunElevated(i.Source, "uninstall")
+	}
+	// Windows does not remove the working directory of a process.
+	if err := os.Chdir(filepath.Dir(i.Dir)); err != nil {
+		return err
+	}
+	// A running program cannot be deleted, and it must not continue from a
+	// copy in a directory the user can write to.
+	if inside(i.Dir, i.Source) {
+		if err := fieldagent.MoveAway(i.Source); err != nil {
+			return err
+		}
+	}
+	return i.Uninstall()
+}
+
+func inside(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && !strings.HasPrefix(rel, "..")
 }
 
 // readLine reads one line byte by byte.
@@ -141,8 +221,7 @@ func readLine() string {
 // when started from the install directory it continues from a temporary copy
 // of itself.
 func uninstall(i fieldagent.Installer) error {
-	rel, err := filepath.Rel(i.Dir, i.Source)
-	if runtime.GOOS != "windows" || err != nil || strings.HasPrefix(rel, "..") {
+	if runtime.GOOS != "windows" || !inside(i.Dir, i.Source) {
 		return i.Uninstall()
 	}
 	tmp, err := os.MkdirTemp("", "fieldtest-uninstall-")
@@ -157,7 +236,10 @@ func uninstall(i fieldagent.Installer) error {
 	if err := os.WriteFile(self, bin, 0o700); err != nil { //nolint:gosec // executable
 		return err
 	}
-	if err := exec.Command(self, "uninstall").Start(); err != nil { //nolint:gosec // a copy of this binary
+	child := exec.Command(self, "uninstall") //nolint:gosec // a copy of this binary
+	// Windows does not remove the working directory of a process.
+	child.Dir = tmp
+	if err := child.Start(); err != nil {
 		return err
 	}
 	// Exit at once: this process holds the file that is being removed.
@@ -182,9 +264,30 @@ func run() error {
 	time.AfterFunc(fieldagent.MaxProcessLife, func() { os.Exit(3) })
 	a := &fieldagent.Agent{
 		Dir: filepath.Dir(exe), Exe: exe, Build: n, Platform: runtime.GOOS + "/" + runtime.GOARCH,
-		Keys: keys, Now: time.Now, SelfCheck: fieldagent.ExecSelfCheck,
+		Keys: keys, Now: time.Now, SelfCheck: fieldagent.ExecSelfCheck, NetCheck: fieldagent.ExecNetCheck,
 	}
+	// The extended directory is recognised by its place, an elevation by the
+	// token: either way only a protected directory is accepted.
+	ext, err := fieldagent.ExtendedDir()
+	if (err == nil && strings.EqualFold(ext, a.Dir)) || fieldagent.SplitElevation() {
+		a.Guard = fieldagent.NewGuard()
+	}
+	tune(a)
 	return a.Run(context.Background())
+}
+
+func netcheck() error {
+	keys, err := fieldagent.ParsePublicKeys(releaseKeys)
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	return fieldagent.NetCheck(ctx, filepath.Dir(exe), keys, time.Now())
 }
 
 func selfcheck(args []string) error {
@@ -205,6 +308,7 @@ func selfcheck(args []string) error {
 	if err != nil {
 		return err
 	}
-	return fieldagent.SelfCheck(exe, *manifest, filepath.Join(filepath.Dir(*manifest), "config.json"),
-		runtime.GOOS+"/"+runtime.GOARCH, n, keys, time.Now())
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	return fieldagent.SelfCheck(ctx, exe, *manifest, runtime.GOOS+"/"+runtime.GOARCH, n, keys, time.Now())
 }

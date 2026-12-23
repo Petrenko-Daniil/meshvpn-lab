@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -31,6 +32,7 @@ const (
 	MaxRunDuration   = 5 * time.Minute
 	Concurrency      = 4
 	MaxBinaryBytes   = 100 << 20
+	MaxCollectors    = 5
 )
 
 // Check types.
@@ -60,6 +62,9 @@ type Manifest struct {
 	IntervalSec int     `json:"interval_sec"`
 	Checks      []Check `json:"checks"`
 	Update      *Update `json:"update,omitempty"`
+	// Collectors are further collector base URLs, tried after the ones in the
+	// tester file. The certificate pin and token stay the same.
+	Collectors []string `json:"collectors,omitempty"`
 }
 
 // Check is one typed network probe.
@@ -79,6 +84,10 @@ type Check struct {
 	// Insecure skips certificate verification of an https download.
 	Insecure bool  `json:"insecure,omitempty"`
 	Node     *Node `json:"node,omitempty"`
+
+	// unsupported marks a check this build does not understand: it is
+	// reported as such and never run.
+	unsupported bool
 }
 
 // Node is the typed node profile of a tunnel check. Raw engine configuration
@@ -95,6 +104,7 @@ type Node struct {
 	RealityPublicKey string `json:"reality_public_key,omitempty"`
 	RealityShortID   string `json:"reality_short_id,omitempty"`
 	Insecure         bool   `json:"insecure,omitempty"`
+	ObfsPassword     string `json:"obfs_password,omitempty"` // hysteria2 salamander
 }
 
 // Update names a newer agent build.
@@ -134,9 +144,25 @@ var (
 	ErrExpired   = errors.New("manifest: expired or not yet valid")
 )
 
-// Open verifies the signature, then decodes and validates the manifest at now.
-// It also returns the hex SHA-256 of the payload.
+// Open verifies the signature, then decodes the manifest at now. It also
+// returns the hex SHA-256 of the payload.
+//
+// Everything that is not needed to keep updating is decoded leniently: a build
+// that rejected a newer manifest as a whole could never receive the update
+// that teaches it the new content.
 func Open(data []byte, keys []ed25519.PublicKey, now time.Time) (Manifest, string, error) {
+	m, hash, err := verify(data, keys)
+	if err != nil {
+		return m, "", err
+	}
+	if now.Unix() >= m.Expires || time.Unix(m.Issued, 0).Sub(now) > MaxClockSkew {
+		return m, "", ErrExpired
+	}
+	return m, hash, nil
+}
+
+// verify is Open without the clock. The envelope format itself is frozen.
+func verify(data []byte, keys []ed25519.PublicKey) (Manifest, string, error) {
 	var m Manifest
 	if len(data) > MaxManifestBytes {
 		return m, "", errors.New("manifest too large")
@@ -153,17 +179,75 @@ func Open(data []byte, keys []ed25519.PublicKey, now time.Time) (Manifest, strin
 	if !ok {
 		return m, "", ErrSignature
 	}
-	if err := strictJSON(env.Payload, &m); err != nil {
-		return m, "", fmt.Errorf("manifest: %w", err)
-	}
-	if err := m.Validate(); err != nil {
+	m, err := decode(env.Payload)
+	if err != nil {
 		return m, "", err
-	}
-	if now.Unix() >= m.Expires || time.Unix(m.Issued, 0).Sub(now) > MaxClockSkew {
-		return m, "", ErrExpired
 	}
 	sum := sha256.Sum256(env.Payload)
 	return m, hex.EncodeToString(sum[:]), nil
+}
+
+// decode reads a signed payload. Unknown top-level fields are ignored; a check
+// with an unknown field, type or value is kept but marked unsupported.
+func decode(payload []byte) (Manifest, error) {
+	var raw struct {
+		V           int               `json:"v"`
+		Seq         uint64            `json:"seq"`
+		Issued      int64             `json:"issued"`
+		Expires     int64             `json:"expires"`
+		IntervalSec int               `json:"interval_sec"`
+		Checks      []json.RawMessage `json:"checks"`
+		Update      json.RawMessage   `json:"update"`
+		Collectors  []string          `json:"collectors"`
+	}
+	if err := json.Unmarshal(payload, &raw); err != nil {
+		return Manifest{}, fmt.Errorf("manifest: %w", err)
+	}
+	m := Manifest{V: raw.V, Seq: raw.Seq, Issued: raw.Issued, Expires: raw.Expires}
+	if err := m.validateHead(); err != nil {
+		return Manifest{}, err
+	}
+	iv := min(max(time.Duration(raw.IntervalSec)*time.Second, MinInterval), MaxInterval)
+	m.IntervalSec = int(iv / time.Second)
+	seen := map[string]bool{}
+	for _, b := range raw.Checks[:min(len(raw.Checks), MaxChecks)] {
+		var c Check
+		err := strictJSON(b, &c)
+		if err != nil {
+			var head struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			}
+			_ = json.Unmarshal(b, &head)
+			c = Check{ID: head.ID, Type: head.Type}
+		}
+		if !idRe.MatchString(c.ID) || seen[c.ID] {
+			continue // it could not even be named in a report
+		}
+		seen[c.ID] = true
+		c.unsupported = err != nil || c.validate() != nil
+		if len(c.Type) > 32 {
+			c.Type = c.Type[:32]
+		}
+		m.Checks = append(m.Checks, c)
+	}
+	var u Update
+	if len(raw.Update) > 0 && json.Unmarshal(raw.Update, &u) == nil && u.Build > 0 {
+		for p, a := range u.Artifacts {
+			if !a.valid() {
+				delete(u.Artifacts, p)
+			}
+		}
+		if len(u.Artifacts) > 0 {
+			m.Update = &u
+		}
+	}
+	for _, c := range raw.Collectors {
+		if validCollector(c) && len(m.Collectors) < MaxCollectors {
+			m.Collectors = append(m.Collectors, c)
+		}
+	}
+	return m, nil
 }
 
 func strictJSON(data []byte, v any) error {
@@ -183,13 +267,37 @@ var (
 	hexRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// Validate checks structure and limits.
-func (m Manifest) Validate() error {
+func (m Manifest) validateHead() error {
 	if m.V != 1 || m.Seq == 0 {
 		return errors.New("manifest: bad version or sequence")
 	}
 	if m.Expires <= m.Issued || time.Duration(m.Expires-m.Issued)*time.Second > MaxLifetime {
 		return errors.New("manifest: lifetime must be positive and at most 30 days")
+	}
+	return nil
+}
+
+func (a Artifact) valid() bool {
+	return hexRe.MatchString(a.SHA256) && a.Size > 0 && a.Size <= MaxBinaryBytes
+}
+
+func validCollector(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Host != "" && len(s) <= 2048
+}
+
+// Validate is the strict check of the signing side.
+func (m Manifest) Validate() error {
+	if err := m.validateHead(); err != nil {
+		return err
+	}
+	if len(m.Collectors) > MaxCollectors {
+		return errors.New("manifest: too many collectors")
+	}
+	for _, c := range m.Collectors {
+		if !validCollector(c) {
+			return errors.New("manifest: collectors must be https URLs")
+		}
 	}
 	iv := time.Duration(m.IntervalSec) * time.Second
 	if iv < MinInterval || iv > MaxInterval {
@@ -213,7 +321,7 @@ func (m Manifest) Validate() error {
 			return errors.New("manifest: bad update")
 		}
 		for p, a := range u.Artifacts {
-			if !hexRe.MatchString(a.SHA256) || a.Size <= 0 || a.Size > MaxBinaryBytes {
+			if !a.valid() {
 				return fmt.Errorf("manifest: bad artifact %q", p)
 			}
 		}

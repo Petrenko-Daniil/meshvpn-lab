@@ -2,7 +2,9 @@
 
 A small program for consenting testers (umbrella issue #29): it runs network
 checks sent by the team, reports the results and updates itself. It is not part
-of the VPN client, does not enable a VPN and changes no network setting.
+of the VPN client, does not enable a VPN and changes no network setting: no
+TUN device, system proxy, route, DNS or firewall change. Only the requests of a
+`tunnel` check go through a tunnel, which lives inside the process.
 
 | Piece | Where | Runs on |
 |---|---|---|
@@ -18,6 +20,8 @@ of the VPN client, does not enable a VPN and changes no network setting.
   anything new.
 * The manifest sequence number only grows; a manifest lives at most 30 days.
   A fresh installation has no history, so it accepts any unexpired manifest.
+  Expiry of a downloaded manifest is judged by the collector's clock, so that a
+  wrong clock on the tester's machine does not end updates.
 * Checks are typed probes. There is no shell, command or raw engine
   configuration. New behaviour ships as a signed binary.
 * Probes refuse loopback, private, link-local and carrier-NAT destinations, so
@@ -25,21 +29,53 @@ of the VPN client, does not enable a VPN and changes no network setting.
 * A tunnel check only asks the node for a public IP literal (`addr`, or the URL
   host), never a name the node would resolve, and no download follows redirects.
   Team nodes must not override that destination from the sniffed SNI or Host.
-* The only program a running agent starts is its own replacement, after its
-  signed size and SHA-256 match. Installation and removal additionally call the
-  OS scheduler (`schtasks.exe`, `systemctl --user`) with fixed arguments; removal
-  on Windows may continue in a temporary copy of the agent.
+* The only programs a running agent starts are its own replacement, after its
+  signed size and SHA-256 match, and its own previous binary (`netcheck`).
+  Installation and removal additionally call the OS scheduler (`schtasks.exe`,
+  `systemctl --user`) with fixed arguments; removal on Windows may continue in a
+  temporary copy of the agent (not in extended mode).
 * Files are written inside the agent directory only. Exceptions: the Linux
   systemd user units and that temporary uninstall copy.
 * Reports contain build, platform, sequence, time, update events and check
   results with a fixed set of error classes. The tester is identified by the
   token only. The collector does not store client addresses.
 
-Updates: only a higher build number is installed. Before the swap the new binary
-must pass `selfcheck` (starts, verifies the same manifest with its own pinned
-key, has the announced build number, reads the configuration). After the swap,
-if it dies or hangs in three runs without finishing one, the previous binary is
-restored. A rejected or rolled-back binary is not tried again.
+## Updates
+
+Only a higher build number is installed. An interrupted download is resumed.
+Before the swap the new binary must pass `selfcheck`: it starts, verifies the
+same manifest with its own pinned key, has the announced build number, reads the
+configuration and state, can lock, and fetches a manifest from the collector
+with its own code. After five failures that binary is not tried again.
+
+After the swap the new build is confirmed by the first run in which it fetched a
+manifest itself and finished its checks. The previous binary is restored if
+
+* the new one dies or hangs in three runs without finishing one, or
+* it finished eight runs without a manifest while the previous binary
+  (`netcheck`) can fetch one. If neither can, the collector is taken to be
+  blocked and nothing changes.
+
+Keeping testers reachable across releases:
+
+* The manifest envelope is frozen. Unknown fields of the payload are ignored; a
+  check with an unknown type or field is reported as `unsupported` and skipped.
+  Neither blocks the update in the same manifest.
+* `collectors` in the signed manifest, and `fallback_urls` in the tester file,
+  add addresses (full URLs) that are tried after the primary one. Each must
+  present the pinned certificate and accept the tester's token.
+
+## Extended mode (Windows, optional)
+
+Chosen at installation, with a second consent (`разрешаю`). It lets later signed
+builds do things that need administrator rights, such as routing all traffic in
+a test; the current build does not. The task runs with the user's highest
+rights. Program, state and update staging live in
+`%ProgramFiles%\MeshVPNFieldTest`, owned by the administrators group and writable
+only by administrators and SYSTEM; the installing user may read. The agent
+verifies this before it runs or starts anything, and refuses otherwise. It is
+only offered to a user who is an administrator. In this mode the release key is
+an administrator key to every such machine.
 
 ## Compiled-in limits
 
@@ -65,7 +101,7 @@ See [checks.example.json](checks.example.json). `count` repeats a check.
 | `udp` | `addr` | echo of a 32-byte datagram (`fieldcollector serve -udp-echo-port`) |
 | `quic` | `addr`, `sni`, `alpn` (default `h3`) | QUIC handshake |
 | `https` | `url`, `max_bytes`, `addr` (dial override), `sni`, `insecure` | download; partial byte count is kept on failure |
-| `tunnel` | `node`, `url`, `max_bytes`, `addr` (`ip:port`, required if the URL host is a name), `insecure` | download through a `vless`, `trojan`, `hysteria2` or `shadowsocks` node |
+| `tunnel` | `node` (hysteria2 also `obfs_password`, salamander), `url`, `max_bytes`, `addr` (`ip:port`, required if the URL host is a name), `insecure` | download through a `vless`, `trojan`, `hysteria2` or `shadowsocks` node |
 
 A tunnel check carries the node credential to every tester: use dedicated test
 credentials and rotate them.
@@ -141,7 +177,8 @@ Tester steps (Windows):
    is not code-signed, so SmartScreen may ask: "More info", "Run anyway".
 2. Read the Russian description and type `да` to agree. Anything else cancels.
 3. Nothing else. A per-user task `MeshVPNFieldTest` runs it every 15 minutes, no
-   administrator rights. Program and log: `%LOCALAPPDATA%\MeshVPNFieldTest\`.
+   administrator rights (normal mode). Program and log:
+   `%LOCALAPPDATA%\MeshVPNFieldTest\`.
 4. To remove: double-click the downloaded file again and choose `1`.
 
 Linux: `./fieldagent install`, `./fieldagent uninstall` (systemd user timer;
@@ -151,12 +188,21 @@ systemd instance runs.
 Reports arrive in `reports/<tester>/*.json` on the collector. Unsent reports are
 kept on the tester's machine (newest 200).
 
+## Tests
+
+`fieldagent/e2e_windows_test.go` (build tag `fielde2e`, run by the Windows CI)
+installs through the real Task Scheduler and goes through update, rollback and
+uninstall in both modes. It builds the agent with the tag `fieldloopback`, which
+must never be used for a release.
+
 ## Known limits
 
-* Not yet run on a real Windows machine; antivirus behaviour is unknown.
+* Not yet run on a tester's Windows machine; antivirus and SmartScreen behaviour
+  is unknown. The UAC prompt and the console windows are not covered by CI.
 * A power cut between the two renames of an update leaves no executable; the
   tester has to reinstall.
-* The collector is one address: if it is blocked, agents repeat the cached
-  manifest until it expires and keep the reports, but get no updates.
+* Tasks of a logged-on user only: nothing runs while nobody is logged on.
+* With one collector address, blocking it stops checks after the manifest
+  expires and stops updates until it is reachable again.
 * No rate limiting in the collector beyond token authentication, size limits and
   a per-tester storage quota.

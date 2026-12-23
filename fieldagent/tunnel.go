@@ -54,6 +54,9 @@ func (n Node) outbound() map[string]any {
 	if n.Protocol == "vless" && n.SNI == "" && n.RealityPublicKey == "" {
 		return ob
 	}
+	if n.Protocol == "hysteria2" && n.ObfsPassword != "" {
+		ob["obfs"] = map[string]any{"type": "salamander", "password": n.ObfsPassword}
+	}
 	t := map[string]any{"enabled": true, "insecure": n.Insecure}
 	if n.SNI != "" {
 		t["server_name"] = n.SNI

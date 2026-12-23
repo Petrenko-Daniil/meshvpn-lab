@@ -20,7 +20,7 @@ const (
 	stateFile    = "state.json"
 	manifestFile = "manifest.json"
 	logFile      = "agent.log"
-	lockFile     = "run.lock"
+	lockName     = "run.lock"
 	spoolDir     = "spool"
 
 	maxLogBytes   = 1 << 20
@@ -31,6 +31,8 @@ type pending struct {
 	Build  int    `json:"build"`
 	SHA256 string `json:"sha256"`
 	Starts int    `json:"starts"` // starts that have not finished
+	// Misses counts finished runs without a manifest fetched by this build.
+	Misses int `json:"misses,omitempty"`
 }
 
 type state struct {
@@ -42,7 +44,11 @@ type state struct {
 	DayBytes int64    `json:"day_bytes"`
 	Pending  *pending `json:"pending,omitempty"`
 	BadSHA   []string `json:"bad_sha,omitempty"`
-	Events   []string `json:"events,omitempty"` // for the next report
+	// FailSHA and Fails count self-check failures of one binary.
+	FailSHA    string   `json:"fail_sha,omitempty"`
+	Fails      int      `json:"fails,omitempty"`
+	Collectors []string `json:"collectors,omitempty"` // from the last manifest
+	Events     []string `json:"events,omitempty"`     // for the next report
 }
 
 func (s *state) event(e string) {
@@ -61,12 +67,13 @@ func loadState(dir string) (state, error) {
 	if err != nil {
 		return s, err
 	}
-	// A damaged state must not silently reset rollback protection.
 	if err := json.Unmarshal(b, &s); err != nil {
-		return s, fmt.Errorf("state file is damaged (reinstall to reset): %w", err)
+		return state{}, fmt.Errorf("%w: %w", errDamagedState, err)
 	}
 	return s, nil
 }
+
+var errDamagedState = errors.New("state file is damaged")
 
 func saveState(dir string, s state) error {
 	b, err := json.Marshal(s)
@@ -101,21 +108,6 @@ func logf(dir string, now time.Time, format string, args ...any) {
 	}
 	defer func() { _ = f.Close() }()
 	_, _ = fmt.Fprintf(f, "%s %s\n", now.Format(time.RFC3339), strconv.QuoteToGraphic(fmt.Sprintf(format, args...)))
-}
-
-// lock prevents overlapping runs. A lock older than twice the longest run is
-// left over from a killed process.
-func lock(dir string, now time.Time) (func(), error) {
-	path := filepath.Join(dir, lockFile)
-	if st, err := os.Stat(path); err == nil && now.Sub(st.ModTime()) > MaxProcessLife+MaxRunDuration {
-		_ = os.Remove(path)
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // own directory or operator path
-	if err != nil {
-		return nil, err
-	}
-	_ = f.Close()
-	return func() { _ = os.Remove(path) }, nil
 }
 
 func spool(dir string, now time.Time, report []byte) error {

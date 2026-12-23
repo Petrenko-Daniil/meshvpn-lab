@@ -108,7 +108,8 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path string) 
 	}
 	defer func() { _ = f.Close() }()
 	w.Header().Set("Content-Type", "application/octet-stream")
-	_, _ = io.Copy(w, f)
+	// Range requests let an agent resume a download that was cut off.
+	http.ServeContent(w, r, "", time.Time{}, f)
 }
 
 func (s *Server) store(name string, body io.Reader) int {

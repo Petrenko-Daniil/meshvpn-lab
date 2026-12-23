@@ -92,6 +92,7 @@ func (a artifacts) Set(v string) error {
 type input struct {
 	IntervalSec int                `json:"interval_sec"`
 	Checks      []fieldagent.Check `json:"checks"`
+	Collectors  []string           `json:"collectors,omitempty"`
 }
 
 func sign(args []string) error {
@@ -125,7 +126,7 @@ func sign(args []string) error {
 	now := time.Now()
 	m := fieldagent.Manifest{
 		V: 1, Seq: *seq, Issued: now.Unix(), Expires: now.Add(*valid).Unix(),
-		IntervalSec: spec.IntervalSec, Checks: spec.Checks,
+		IntervalSec: spec.IntervalSec, Checks: spec.Checks, Collectors: spec.Collectors,
 	}
 	if m.Seq == 0 {
 		m.Seq = uint64(now.Unix()) //nolint:gosec // after 1970

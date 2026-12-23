@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -104,6 +105,7 @@ func (f *fixture) agent(build int) *fieldagent.Agent {
 		Dir: f.dir, Exe: f.exe, Build: build, Platform: platform,
 		Keys: []ed25519.PublicKey{f.pub}, Now: func() time.Time { return f.now }, AllowPrivate: true,
 		SelfCheck: func(context.Context, string, string) error { return nil },
+		NetCheck:  func(context.Context, string) error { return nil },
 	}
 }
 
@@ -340,13 +342,7 @@ func TestRollbackWhenNewBuildKeepsDying(t *testing.T) {
 		func() {
 			defer func() { _ = recover() }()
 			a := f.agent(2)
-			calls := 0
-			a.Now = func() time.Time {
-				if calls++; calls > 1 { // the first call takes the lock
-					panic("crash")
-				}
-				return f.now
-			}
+			a.Now = func() time.Time { panic("crash") }
 			_ = a.Run(context.Background())
 		}()
 	}
@@ -369,16 +365,260 @@ func TestSelfCheck(t *testing.T) {
 	f.publish(f.manifest(1, f.release(2, "build-2")))
 	bin := filepath.Join(f.dir, "candidate")
 	f.write(bin, "build-2")
-	m, cfg := filepath.Join(f.data, "manifest.json"), filepath.Join(f.dir, "config.json")
+	m := filepath.Join(f.dir, "manifest.json")
+	f.write(m, f.read(filepath.Join(f.data, "manifest.json")))
 	keys := []ed25519.PublicKey{f.pub}
-	if err := fieldagent.SelfCheck(bin, m, cfg, platform, 2, keys, f.now); err != nil {
+	check := func(build int, keys []ed25519.PublicKey) error {
+		return fieldagent.SelfCheck(context.Background(), bin, m, platform, build, keys, f.now)
+	}
+	if err := check(2, keys); err != nil {
 		t.Fatal(err)
 	}
-	if fieldagent.SelfCheck(bin, m, cfg, platform, 3, keys, f.now) == nil {
+	if check(3, keys) == nil {
 		t.Error("wrong build number accepted")
 	}
 	other, _, _ := ed25519.GenerateKey(rand.Reader)
-	if fieldagent.SelfCheck(bin, m, cfg, platform, 2, []ed25519.PublicKey{other}, f.now) == nil {
+	if check(2, []ed25519.PublicKey{other}) == nil {
 		t.Error("build with another pinned key accepted")
+	}
+	f.srv.Close()
+	if check(2, keys) == nil {
+		t.Error("a build that cannot reach the collector accepted")
+	}
+}
+
+// update brings the fixture to an installed, unconfirmed build 2.
+func (f *fixture) update() {
+	f.t.Helper()
+	f.publish(f.manifest(1, f.release(2, "build-2")))
+	f.run(f.agent(1))
+	if f.read(f.exe) != "build-2" {
+		f.t.Fatal("not updated")
+	}
+}
+
+func (f *fixture) config(edit func(*fieldagent.Config)) {
+	f.t.Helper()
+	path := filepath.Join(f.dir, "config.json")
+	var c fieldagent.Config
+	if err := json.Unmarshal([]byte(f.read(path)), &c); err != nil {
+		f.t.Fatal(err)
+	}
+	edit(&c)
+	b, err := json.Marshal(c)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(path, string(b))
+}
+
+const dead = "https://127.0.0.1:1/x/"
+
+// offlineRuns runs build 2 while it gets no manifest.
+func (f *fixture) offlineRuns(n int, a func() *fieldagent.Agent) {
+	for range n {
+		f.now = f.now.Add(15 * time.Minute)
+		_ = a().Run(context.Background())
+	}
+}
+
+func TestBlockedCollectorDoesNotRollBack(t *testing.T) {
+	f := newFixture(t)
+	f.update()
+	f.config(func(c *fieldagent.Config) { c.CollectorURL = dead })
+	f.offlineRuns(20, func() *fieldagent.Agent {
+		a := f.agent(2)
+		a.NetCheck = func(context.Context, string) error { return errors.New("blocked for the old one too") }
+		return a
+	})
+	if f.read(f.exe) != "build-2" || f.read(filepath.Join(f.dir, "fieldagent-old")) != "build-1" {
+		t.Fatal("rolled back because the collector was blocked")
+	}
+}
+
+func TestBuildThatCannotFetchRollsBack(t *testing.T) {
+	f := newFixture(t)
+	f.update()
+	// Build 2 gets nothing, while the previous binary (the fake NetCheck) does.
+	f.config(func(c *fieldagent.Config) { c.CollectorURL = dead })
+	asked := ""
+	broken := func() *fieldagent.Agent {
+		a := f.agent(2)
+		a.NetCheck = func(_ context.Context, bin string) error { asked = f.read(bin); return nil }
+		return a
+	}
+	f.offlineRuns(7, broken)
+	if f.read(f.exe) != "build-2" || asked != "" {
+		t.Fatal("too early")
+	}
+	f.offlineRuns(1, broken)
+	if f.read(f.exe) != "build-1" || asked != "build-1" {
+		t.Fatalf("not rolled back: %q, asked %q", f.read(f.exe), asked)
+	}
+}
+
+func TestUnknownContentDoesNotBlockUpdates(t *testing.T) {
+	f := newFixture(t)
+	u := f.release(2, "build-2")
+	payload := func(update *fieldagent.Update) []byte {
+		b, err := json.Marshal(f.manifest(1, update, f.tcpCheck()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["new_top_field"] = 1
+		m["checks"] = append(m["checks"].([]any),
+			map[string]any{"id": "future", "type": "traceroute", "addr": "192.0.2.1:1"},
+			map[string]any{"id": "extended", "type": "tcp", "addr": f.srv.Listener.Addr().String(), "via": "all"})
+		b, err = json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	publish := func(p []byte) {
+		env, err := json.Marshal(fieldagent.Envelope{Payload: p, Sig: ed25519.Sign(f.priv, append([]byte("meshvpn-fieldtest-manifest-v1\x00"), p...))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.write(filepath.Join(f.data, "manifest.json"), string(env))
+	}
+	publish(payload(u))
+	f.run(f.agent(1))
+	if f.read(f.exe) != "build-2" {
+		t.Fatal("unknown content blocked the update")
+	}
+	f.run(f.agent(2))
+	r := f.reports()
+	if len(r) != 1 || len(r[0].Results) != 3 {
+		t.Fatalf("%+v", r)
+	}
+	res := r[0].Results
+	if !res[0].OK || res[1].Error != "unsupported" || res[2].Error != "unsupported" || res[2].Attempts != 0 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+func TestFallbackAndSignedCollectors(t *testing.T) {
+	f := newFixture(t)
+	good := f.srv.URL + "/s3cret/"
+	f.config(func(c *fieldagent.Config) { c.CollectorURL, c.FallbackURLs = dead, []string{good} })
+	m := f.manifest(1, nil, f.tcpCheck())
+	m.Collectors = []string{good}
+	f.publish(m)
+	f.run(f.agent(1))
+	if len(f.reports()) != 1 {
+		t.Fatal("fallback address not used")
+	}
+	// Only the address learnt from the signed manifest still works.
+	f.config(func(c *fieldagent.Config) { c.FallbackURLs = nil })
+	m.Seq = 2
+	f.publish(m)
+	f.run(f.agent(1))
+	if len(f.reports()) != 2 {
+		t.Fatal("collector from the manifest not used")
+	}
+}
+
+func TestWrongClockStillUpdates(t *testing.T) {
+	f := newFixture(t)
+	f.publish(f.manifest(1, f.release(2, "build-2")))
+	a := f.agent(1)
+	a.Now = func() time.Time { return f.now.Add(2 * 365 * 24 * time.Hour) }
+	f.run(a)
+	if f.read(f.exe) != "build-2" {
+		t.Fatal("a wrong clock stopped updates")
+	}
+}
+
+func TestDamagedStateStillUpdates(t *testing.T) {
+	f := newFixture(t)
+	f.write(filepath.Join(f.dir, "state.json"), "\x00\x00")
+	f.update()
+}
+
+func TestSelfCheckFailureIsRetriedThenAbandoned(t *testing.T) {
+	f := newFixture(t)
+	f.publish(f.manifest(1, f.release(2, "build-2")))
+	tries := 0
+	for range 9 {
+		a := f.agent(1)
+		a.SelfCheck = func(context.Context, string, string) error { tries++; return errors.New("held by antivirus") }
+		f.run(a)
+		f.now = f.now.Add(15 * time.Minute)
+	}
+	if tries != 5 {
+		t.Fatalf("%d tries", tries)
+	}
+}
+
+// A connection that is cut after some bytes, as by a filter.
+func TestDownloadResumes(t *testing.T) {
+	content := strings.Repeat("0123456789", 1000)
+	f := newFixture(t)
+	col := f.srv.Config.Handler
+	connections := 0
+	f.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/bin/") {
+			connections++
+			w = &cutWriter{ResponseWriter: w, left: 3000}
+		}
+		col.ServeHTTP(w, r)
+	})
+	f.publish(f.manifest(1, f.release(2, content)))
+	f.run(f.agent(1))
+	if f.read(f.exe) != content || connections < 2 {
+		t.Fatalf("%d connections, %d bytes", connections, len(f.read(f.exe)))
+	}
+}
+
+type cutWriter struct {
+	http.ResponseWriter
+	left int
+}
+
+func (c *cutWriter) Write(b []byte) (int, error) {
+	if len(b) <= c.left {
+		c.left -= len(b)
+		return c.ResponseWriter.Write(b)
+	}
+	_, _ = c.ResponseWriter.Write(b[:c.left])
+	_ = http.NewResponseController(c.ResponseWriter).Flush()
+	panic(http.ErrAbortHandler)
+}
+
+type denyGuard struct{ deny string }
+
+func (denyGuard) Protect(string, string) error { return nil }
+func (denyGuard) Own(string) error             { return nil }
+func (g denyGuard) Verify(path string) error {
+	if g.deny != "" && strings.HasSuffix(path, g.deny) {
+		return errors.New("writable by users")
+	}
+	return nil
+}
+
+func TestElevatedRefusesUnprotectedFiles(t *testing.T) {
+	f := newFixture(t)
+	f.publish(f.manifest(1, f.release(2, "build-2")))
+	for _, deny := range []string{"fieldagent", f.dir} {
+		a := f.agent(1)
+		a.Guard = denyGuard{deny}
+		if a.Run(context.Background()) == nil {
+			t.Fatalf("ran although %s is not protected", deny)
+		}
+		if _, err := os.Stat(filepath.Join(f.dir, "agent.log")); !os.IsNotExist(err) {
+			t.Fatal("wrote into an unprotected directory")
+		}
+	}
+	a := f.agent(1)
+	a.Guard = denyGuard{"fieldagent-new"}
+	a.SelfCheck = func(context.Context, string, string) error { t.Error("started an unprotected binary"); return nil }
+	f.run(a)
+	if f.read(f.exe) != "build-1" {
+		t.Fatal("installed an unprotected binary")
 	}
 }

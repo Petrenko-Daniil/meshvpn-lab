@@ -17,8 +17,16 @@ import (
 //go:embed consent_ru.txt
 var ConsentText string
 
+// ExtendedConsentText is the separate consent of the extended mode.
+//
+//go:embed consent_extended_ru.txt
+var ExtendedConsentText string
+
 // ConsentWord must be typed to install.
 const ConsentWord = "да"
+
+// ExtendedWord must be typed, after ConsentWord, to install the extended mode.
+const ExtendedWord = "разрешаю"
 
 // ErrNoConsent means the tester did not agree; nothing was changed.
 var ErrNoConsent = errors.New("согласие не получено, ничего не изменено")
@@ -37,6 +45,9 @@ type Installer struct {
 	Scheduler Scheduler
 	In        io.Reader
 	Out       io.Writer
+	// Guard selects the extended mode; User (a SID) may read its directory.
+	Guard Guard
+	User  string
 }
 
 // Exe is the installed executable path.
@@ -59,9 +70,20 @@ func (i Installer) Install(configPath string) (err error) {
 		return fmt.Errorf("файл тестировщика повреждён: %w", err)
 	}
 	_, _ = fmt.Fprintf(i.Out, "%s\nПапка программы: %s\n\nЧтобы согласиться и установить, напишите «%s» и нажмите Enter: ", ConsentText, i.Dir, ConsentWord)
-	line, _ := bufio.NewReader(i.In).ReadString('\n')
-	if strings.ToLower(strings.TrimSpace(line)) != ConsentWord {
+	in := bufio.NewReader(i.In)
+	agreed := func(word string) bool {
+		line, _ := in.ReadString('\n')
+		// A file or pipe may start with a byte order mark.
+		return strings.ToLower(strings.Trim(line, "\ufeff \t\r\n")) == word
+	}
+	if !agreed(ConsentWord) {
 		return ErrNoConsent
+	}
+	if i.Guard != nil {
+		_, _ = fmt.Fprintf(i.Out, "\n%s\nЧтобы разрешить расширенный режим, напишите «%s» и нажмите Enter: ", ExtendedConsentText, ExtendedWord)
+		if !agreed(ExtendedWord) {
+			return ErrNoConsent
+		}
 	}
 	existed := i.Installed()
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
@@ -72,6 +94,12 @@ func (i Installer) Install(configPath string) (err error) {
 			_ = os.RemoveAll(i.Dir)
 		}
 	}()
+	if i.Guard != nil {
+		// Restrict the directory before anything is put into it.
+		if err := errors.Join(i.Guard.Protect(i.Dir, i.User), i.Guard.Verify(i.Dir)); err != nil {
+			return fmt.Errorf("не удалось защитить папку %s: %w", i.Dir, err)
+		}
+	}
 	if filepath.Clean(i.Source) != filepath.Clean(i.Exe()) {
 		bin, err := os.ReadFile(i.Source)
 		if err != nil {
@@ -88,6 +116,11 @@ func (i Installer) Install(configPath string) (err error) {
 		}
 		if err != nil {
 			return err
+		}
+	}
+	if i.Guard != nil {
+		if err := errors.Join(i.Guard.Own(i.Exe()), i.Guard.Verify(i.Exe())); err != nil {
+			return fmt.Errorf("не удалось защитить программу: %w", err)
 		}
 	}
 	// state.json of an earlier installation stays: it holds the rollback

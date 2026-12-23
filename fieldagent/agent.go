@@ -12,15 +12,23 @@ import (
 	"time"
 )
 
-// maxStarts is how many unfinished starts a new binary gets before the
-// previous one is restored.
-const maxStarts = 3
+const (
+	// maxStarts is how many unfinished starts a new binary gets before the
+	// previous one is restored.
+	maxStarts = 3
+	// maxMisses is how many runs a new binary may finish without fetching a
+	// manifest before the previous one is asked whether it can.
+	maxMisses = 8
+	// maxFails is how many self-checks a binary may fail (an antivirus may
+	// hold a new file, the network may drop) before it is not tried again.
+	maxFails = 5
+)
 
 const (
 	// maxDownload leaves a slow link time to fetch a new binary.
 	maxDownload = 2 * MaxRunDuration
 	// MaxProcessLife ends a hung run (watchdog of the command).
-	MaxProcessLife = 4 * MaxRunDuration
+	MaxProcessLife = 5 * MaxRunDuration
 )
 
 // Report is what a tester's machine sends. No host name, user name or local
@@ -32,6 +40,7 @@ type Report struct {
 	Seq      uint64   `json:"seq"`
 	Time     int64    `json:"time"`
 	Events   []string `json:"events,omitempty"`
+	Elevated bool     `json:"elevated,omitempty"` // extended install mode
 	Results  []Result `json:"results"`
 }
 
@@ -45,7 +54,12 @@ type Agent struct {
 	Keys     []ed25519.PublicKey
 	Now      func() time.Time
 	// SelfCheck runs the replacement binary (ExecSelfCheck).
-	SelfCheck    func(ctx context.Context, binary, manifest string) error
+	SelfCheck func(ctx context.Context, binary, manifest string) error
+	// NetCheck runs the previous binary (ExecNetCheck).
+	NetCheck func(ctx context.Context, binary string) error
+	// Guard is set in extended mode, where this process is elevated: nothing
+	// is executed unless only administrators can write it.
+	Guard        Guard
 	AllowPrivate bool // tests only
 
 	client *client
@@ -55,28 +69,45 @@ func (a *Agent) log(format string, args ...any) { logf(a.Dir, a.Now(), format, a
 
 // Run performs the cycle: crash guard, manifest, update or checks, upload.
 func (a *Agent) Run(ctx context.Context) error {
-	unlock, err := lock(a.Dir, a.Now())
+	if a.Guard != nil {
+		// Before anything is written: a directory others can write to is not
+		// even a safe place for the log.
+		if err := errors.Join(a.Guard.Verify(a.Dir), a.Guard.Verify(a.Exe)); err != nil {
+			return fmt.Errorf("refusing to run elevated: %w", err)
+		}
+	}
+	unlock, err := lock(filepath.Join(a.Dir, lockName))
 	if err != nil {
 		return fmt.Errorf("another run is active: %w", err)
 	}
 	defer unlock()
 	cfg, err := LoadConfig(filepath.Join(a.Dir, configFile))
 	if err != nil {
-		return err
-	}
-	a.client = newClient(cfg)
-	s, err := loadState(a.Dir)
-	if err != nil {
 		a.log("%v", err)
 		return err
 	}
+	s, err := loadState(a.Dir)
+	if errors.Is(err, errDamagedState) {
+		// Refusing would end updates for good. The replay protection of the
+		// sequence number restarts, as on a new installation.
+		a.log("%v: starting over", err)
+		_ = os.Rename(filepath.Join(a.Dir, stateFile), filepath.Join(a.Dir, stateFile+".bad"))
+		s.event("state_reset")
+	} else if err != nil {
+		a.log("%v", err)
+		return err
+	}
+	a.client = newClient(cfg, s.Collectors)
 	if rolledBack, err := a.guard(&s); err != nil || rolledBack {
 		return err
 	}
-	err = a.cycle(ctx, &s)
+	fresh, err := a.cycle(ctx, &s)
 	// Reached only if nothing panicked: the start counts as finished.
-	if s.Pending != nil {
-		s.Pending.Starts = 0
+	if p := s.Pending; p != nil && p.Build == a.Build {
+		p.Starts = 0
+		a.judge(ctx, &s, fresh)
+	} else if fresh && p == nil {
+		cleanup(a.Exe)
 	}
 	if err != nil {
 		a.log("run failed: %v", err)
@@ -99,76 +130,122 @@ func (a *Agent) guard(s *state) (bool, error) {
 	if p.Starts <= maxStarts {
 		return false, saveState(a.Dir, *s)
 	}
-	if err := restore(a.Exe); err != nil {
-		a.log("rollback from build %d failed: %v", a.Build, err)
+	if !a.rollback(s, "did not run properly") {
 		return false, nil
 	}
-	a.log("build %d did not run properly, restored the previous one", a.Build)
-	s.Pending = nil
-	s.BadSHA = append(s.BadSHA, p.SHA256)
-	s.event(fmt.Sprintf("rolled_back:%d", a.Build))
 	return true, saveState(a.Dir, *s)
+}
+
+// judge decides about a new binary after a finished run. It is healthy once it
+// has itself fetched and verified a manifest. Without one the collector may
+// simply be blocked, which must not cause a rollback: the previous binary is
+// the control.
+func (a *Agent) judge(ctx context.Context, s *state, fresh bool) {
+	if fresh {
+		a.log("build %d confirmed", a.Build)
+		s.Pending = nil
+		cleanup(a.Exe)
+		return
+	}
+	s.Pending.Misses++
+	if s.Pending.Misses < maxMisses {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	old := sibling(a.Exe, "old")
+	if a.Guard != nil && a.Guard.Verify(old) != nil {
+		return
+	}
+	if a.NetCheck == nil || a.NetCheck(ctx, old) != nil {
+		return
+	}
+	// The previous binary gets through. Look once more before giving up.
+	if _, fresh, _ := a.manifest(ctx, s); fresh {
+		return
+	}
+	a.rollback(s, "cannot fetch manifests while the previous build can")
+}
+
+func (a *Agent) rollback(s *state, why string) bool {
+	if err := restore(a.Exe); err != nil {
+		a.log("rollback from build %d failed: %v", a.Build, err)
+		return false
+	}
+	a.log("build %d %s, restored the previous one", a.Build, why)
+	s.BadSHA = append(s.BadSHA, s.Pending.SHA256)
+	s.Pending = nil
+	s.event(fmt.Sprintf("rolled_back:%d", a.Build))
+	return true
 }
 
 // manifest returns the newest acceptable manifest: from the collector, or the
 // cached one when the collector cannot be reached (which may itself be the
 // thing being measured). fresh reports the former.
 func (a *Agent) manifest(ctx context.Context, s *state) (m Manifest, fresh bool, err error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	cache := filepath.Join(a.Dir, manifestFile)
-	data, err := a.client.manifest(ctx)
-	if err == nil {
-		var hash string
-		m, hash, err = Open(data, a.Keys, a.Now())
-		switch {
-		case err != nil:
-		case m.Seq < s.LastSeq || (m.Seq == s.LastSeq && hash != s.LastHash):
-			err = fmt.Errorf("manifest: sequence %d is not newer than %d (rollback refused)", m.Seq, s.LastSeq)
-		default:
-			s.LastSeq, s.LastHash = m.Seq, hash
-			if err := writeAtomic(cache, data); err != nil {
-				return m, false, err
-			}
-			return m, true, saveState(a.Dir, *s)
+	var data []byte
+	var hash string
+	err = a.client.manifest(ctx, func(body []byte, serverTime time.Time) error {
+		now := serverTime
+		if now.IsZero() {
+			now = a.Now()
 		}
+		got, h, err := Open(body, a.Keys, now)
+		if err != nil {
+			return err
+		}
+		if got.Seq < s.LastSeq || (got.Seq == s.LastSeq && h != s.LastHash) {
+			return fmt.Errorf("manifest: sequence %d is not newer than %d (rollback refused)", got.Seq, s.LastSeq)
+		}
+		m, data, hash = got, body, h
+		return nil
+	})
+	if err == nil {
+		s.LastSeq, s.LastHash = m.Seq, hash
+		if len(m.Collectors) > 0 {
+			s.Collectors = m.Collectors
+		}
+		// A full disk must not keep an update from being tried.
+		if err := writeAtomic(cache, data); err != nil {
+			a.log("cannot cache the manifest: %v", err)
+		}
+		return m, true, saveState(a.Dir, *s)
 	}
 	a.log("no new manifest: %v", err)
 	data, rerr := os.ReadFile(cache) //nolint:gosec // own directory
 	if rerr != nil {
 		return m, false, err
 	}
-	m, hash, rerr := Open(data, a.Keys, a.Now())
+	m, hash, rerr = Open(data, a.Keys, a.Now())
 	if rerr != nil || hash != s.LastHash {
 		return m, false, errors.Join(err, rerr)
 	}
 	return m, false, nil
 }
 
-func (a *Agent) cycle(ctx context.Context, s *state) error {
+func (a *Agent) cycle(ctx context.Context, s *state) (bool, error) {
 	m, fresh, err := a.manifest(ctx, s)
 	if err != nil {
 		a.flush(ctx)
-		return err
+		return fresh, err
 	}
 	if fresh {
-		if s.Pending != nil {
-			a.log("build %d confirmed", a.Build)
-			s.Pending = nil
-		}
-		_ = os.Remove(sibling(a.Exe, "old"))
-		_ = os.Remove(sibling(a.Exe, "bad"))
+		// The update comes before the checks: a build whose checks crash can
+		// still be replaced.
 		updated, err := a.update(ctx, m, s)
 		if err != nil {
 			a.log("update failed: %v", err) // checks still run
 		}
 		if updated {
-			return nil // the new binary takes over on the next cycle
+			return fresh, nil // the new binary takes over on the next cycle
 		}
 	}
-	a.check(ctx, m, s)
+	a.check(ctx, m, s, fresh)
 	a.flush(ctx)
-	return nil
+	return fresh, nil
 }
 
 func (a *Agent) update(ctx context.Context, m Manifest, s *state) (bool, error) {
@@ -187,17 +264,30 @@ func (a *Agent) update(ctx context.Context, m Manifest, s *state) (bool, error) 
 	if err := a.client.download(ctx, art, next); err != nil {
 		return false, err
 	}
-	sctx, scancel := context.WithTimeout(ctx, time.Minute)
+	if a.Guard != nil {
+		if err := errors.Join(a.Guard.Own(next), a.Guard.Verify(next)); err != nil {
+			_ = os.Remove(next)
+			return false, fmt.Errorf("cannot protect the new binary: %w", err)
+		}
+	}
+	sctx, scancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 	defer scancel()
 	if err := a.SelfCheck(sctx, next, filepath.Join(a.Dir, manifestFile)); err != nil {
 		_ = os.Remove(next)
-		s.BadSHA = append(s.BadSHA, art.SHA256)
-		s.event(fmt.Sprintf("selfcheck_failed:%d", u.Build))
+		if s.FailSHA != art.SHA256 {
+			s.FailSHA, s.Fails = art.SHA256, 0
+			s.event(fmt.Sprintf("selfcheck_failed:%d", u.Build))
+		}
+		if s.Fails++; s.Fails >= maxFails {
+			s.BadSHA = append(s.BadSHA, art.SHA256)
+			s.event(fmt.Sprintf("update_abandoned:%d", u.Build))
+		}
 		return false, fmt.Errorf("build %d did not pass its self-check, kept build %d: %w", u.Build, a.Build, err)
 	}
 	prev := s.Pending
 	s.Pending = &pending{Build: u.Build, SHA256: art.SHA256}
 	if err := saveState(a.Dir, *s); err != nil {
+		s.Pending = prev
 		return false, err
 	}
 	if err := swap(a.Exe, next); err != nil {
@@ -209,11 +299,14 @@ func (a *Agent) update(ctx context.Context, m Manifest, s *state) (bool, error) 
 	return true, nil
 }
 
-func (a *Agent) check(ctx context.Context, m Manifest, s *state) {
+func (a *Agent) check(ctx context.Context, m Manifest, s *state, fresh bool) {
 	now := a.Now()
 	// One minute of slack: the scheduler's period is not exact.
 	since := now.Sub(time.Unix(s.LastRun, 0))
-	if m.Seq == s.RunSeq && since >= 0 && since < time.Duration(m.IntervalSec)*time.Second-time.Minute {
+	// An unconfirmed build runs its checks at once, so that it is confirmed
+	// only after they did not crash it; pending events are not held back.
+	due := fresh && (s.Pending != nil || len(s.Events) > 0)
+	if !due && m.Seq == s.RunSeq && since >= 0 && since < time.Duration(m.IntervalSec)*time.Second-time.Minute {
 		return
 	}
 	if day := now.UTC().Format(time.DateOnly); day != s.Day {
@@ -243,7 +336,7 @@ func (a *Agent) check(ctx context.Context, m Manifest, s *state) {
 		a.log("check %s %s %s sni=%q ok=%d/%d ms=%d bytes=%d %s", r.ID, r.Type, target, c.SNI, r.Successes, r.Attempts, r.MS, r.Bytes, r.detail)
 	}
 	body, err := json.Marshal(Report{
-		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Results: res,
+		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Elevated: a.Guard != nil, Results: res,
 	})
 	if err == nil {
 		err = spool(a.Dir, now, body)

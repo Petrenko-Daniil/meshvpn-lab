@@ -124,8 +124,18 @@ func (p *Prober) Run(ctx context.Context, checks []Check, budget int64) ([]Resul
 	return res, budget - p.budget
 }
 
-func (p *Prober) one(ctx context.Context, c Check) Result {
-	r := Result{ID: c.ID, Type: c.Type}
+func (p *Prober) one(ctx context.Context, c Check) (r Result) {
+	r = Result{ID: c.ID, Type: c.Type}
+	if c.unsupported {
+		r.Error = "unsupported"
+		return r
+	}
+	// A crashing check must not take the agent, and its updater, down with it.
+	defer func() {
+		if v := recover(); v != nil {
+			r.OK, r.Error, r.detail = false, "panic", fmt.Sprint(v)
+		}
+	}()
 	count := min(max(c.Count, 1), MaxAttempts)
 	timeout := time.Duration(c.TimeoutMS) * time.Millisecond
 	if timeout <= 0 || timeout > MaxCheckTimeout {
