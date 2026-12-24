@@ -108,12 +108,24 @@ render_nft() {
   echo "table inet $TABLE {"
   [[ -z "$TARGETS" ]] || printf '  set targets { type ipv4_addr; elements = { %s }; }\n' "$TARGETS"
   [[ "${SC[RULE]}" != freeze-per-ip ]] || echo "  set frozen_ip { type ipv4_addr; flags dynamic,timeout; }"
+  [[ "${SC[RULE]}" != sticky ]] || echo "  set frozen_ip_port { type ipv4_addr . inet_service; flags dynamic,timeout; }"
   [[ "${SC[RULE]}" != udp-whitelist ]] || echo "  set unknown_udp { type ipv4_addr . inet_service; flags dynamic,timeout; }"
   local chain hook addr
   for chain in out in; do
     if [[ $chain == out ]]; then hook=output addr=daddr; else hook=input addr=saddr; fi
     echo "  chain $chain {"
     echo "    type filter hook $hook priority 0; policy accept;"
+    # On a real (non-loopback) topology "out" only ever sees the client's own
+    # egress and "in" only the server's replies. In local.sh's rootless mode
+    # client and server share one loopback device, so EVERY packet of a flow
+    # (both the client's own data and the server's replies) passes through
+    # BOTH the output and input hooks as it loops back. Without a direction
+    # qualifier, a dynamic-set "add" keyed on "ip $addr" of whichever packet
+    # happens to trip the threshold would, on this one device, sometimes add
+    # the *client's own* source address instead of the server's (e.g. the
+    # client's own outbound ACKs revisit the "in" hook too): ct direction
+    # pins each chain to the packet direction it is meant to represent.
+    local cdir; [[ $chain == out ]] && cdir=original || cdir=reply
     case "${SC[RULE]}" in
       none|sni-block) ;;
       freeze)
@@ -121,7 +133,12 @@ render_nft() {
       freeze-per-ip)
         [[ -n "$TARGETS" ]] || die "freeze-per-ip needs --target-ip"
         echo "    ip $addr @frozen_ip counter drop"
-        echo "    meta l4proto $p $match ct ${d}${m} > $thr add @frozen_ip { ip $addr timeout ${SC[FREEZE_SECONDS]}s } counter drop" ;;
+        echo "    meta l4proto $p $match ct direction $cdir ct ${d}${m} > $thr add @frozen_ip { ip $addr timeout ${SC[FREEZE_SECONDS]}s } counter drop" ;;
+      sticky)
+        [[ -n "$TARGETS" ]] || die "sticky needs --target-ip"
+        local rport; [[ $chain == out ]] && rport=dport || rport=sport
+        echo "    ip $addr . $p $rport @frozen_ip_port counter drop"
+        echo "    meta l4proto $p $match ct direction $cdir ct ${d}${m} > $thr add @frozen_ip_port { ip $addr . $p $rport timeout ${SC[FREEZE_SECONDS]}s } counter drop" ;;
       ip-block)
         [[ -n "$TARGETS" ]] || die "ip-block needs --target-ip"
         echo "    ip $addr @targets counter drop" ;;

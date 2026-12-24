@@ -75,9 +75,23 @@ lab/censor/local.sh rules --scenario ip-block --target-ip 192.0.2.10   # print t
 - Scenario files are the same as for `run.sh`; topology/check keys (`TOPOLOGY`,
   `TARGET`, `CHECK`, `EXPECT*`, ...) are ignored, the target comes from
   `--target-ip` (repeatable, comma list). Supported `RULE`s: `none`, `freeze`,
-  `freeze-per-ip`, `ip-block`, `sni-block`, `udp-whitelist` (local-only,
-  below). Local-only key `NETEM` (`tc netem` arguments, e.g.
+  `freeze-per-ip`, `sticky`, `ip-block`, `sni-block`, `udp-whitelist`
+  (local-only, below). Local-only key `NETEM` (`tc netem` arguments, e.g.
   `NETEM="delay 300ms loss 5%"`).
+- `RULE=sticky` mirrors `run.sh`'s `(ip, port)` dynamic-set freeze, rendered
+  across `local.sh`'s `output`/`input` hooks instead of one `forward` chain.
+  Rootless mode has no separate client/server netns: client and server share
+  one loopback device, so every packet of a flow (the client's own data *and*
+  the server's replies) passes through **both** hooks as it loops back.
+  Without a direction qualifier, the dynamic-set `add` could key off whichever
+  side's packet happened to trip the threshold on that hook, occasionally
+  freezing the client's own source address instead of the server's; both the
+  `freeze-per-ip` and `sticky` rules use `ct direction original` (output hook)
+  / `ct direction reply` (input hook) to pin each hook to the packet direction
+  it represents. Exercising this in a loopback-only test also needs the
+  client to bind a source address distinct from the target address (so the
+  client's own loopback identity cannot alias a frozen target IP) — `tcp-client`
+  and `tls-client` in `lib/traffic.py` take `--bind IP` for this.
 - `RULE=udp-whitelist` (local-only, scenario `udp-whitelist`) approximates an
   entropy-based / protocol-whitelist DPI policy: instead of matching a known
   bad signature, it blocks a UDP flow toward `--target-ip` unless its first
@@ -133,12 +147,12 @@ Exit code 0 means the scenario behaved as specified, 1 means it did not,
 | `freeze-tcp` | `ct original ip daddr <server> ct reply bytes > 17000 drop` | Stream stalls with 14–20 KB received, no RST | PASS: 15928 bytes (11×1448), stall after 5 s, 0 RST |
 | `freeze-udp` | same, `meta l4proto udp` | 1000-byte datagrams stop at 14–20 KB | PASS: 16 datagrams / 16000 bytes |
 | `ip-block` | `ip daddr <server> drop`, `ip saddr <server> drop` | Target connect times out; control IP `10.213.2.3` transfers fully | PASS: connect timeout 3 s; 262144/262144 via 10.213.2.3 |
-| `freeze-per-ip` | `set frozen_ip { type ipv4_addr; flags dynamic,timeout; }` + `ct reply bytes > 17000 add @frozen_ip { ... timeout 120s }` + drop `ip saddr`/`daddr @frozen_ip` | Flow 1 stalls at 14–20 KB; new flows to same IP (port 8443 and 8444) time out with 0 bytes; control IP `10.213.2.3` transfers fully | Pending |
-| `sticky` | `set frozen_ip_port { type ipv4_addr . inet_service; flags dynamic,timeout; }` + `ct reply bytes > 17000 add @frozen_ip_port { ... timeout 120s }` | Flow 1 to `:8443` stalls at 14–20 KB; second flow to `:8443` times out; flow to `:8444` on same IP transfers fully | Pending |
+| `freeze-per-ip` | `set frozen_ip { type ipv4_addr; flags dynamic,timeout; }` + `ct reply bytes > 17000 add @frozen_ip { ... timeout 120s }` + drop `ip saddr`/`daddr @frozen_ip` | Flow 1 stalls at 14–20 KB; new flows to same IP (port 8443 and 8444) time out with 0 bytes; control IP `10.213.2.3` transfers fully | PASS (rootless `local.sh`): trigger 16384 B (stall); same ip:port and alt port both connect-timeout (0 B); control IP full 1048576/1048576 B |
+| `sticky` | `set frozen_ip_port { type ipv4_addr . inet_service; flags dynamic,timeout; }` + `ct reply bytes > 17000 add @frozen_ip_port { ... timeout 120s }` | Flow 1 to `:8443` stalls at 14–20 KB; second flow to `:8443` times out; flow to `:8444` on same IP transfers fully | PASS (rootless `local.sh`): trigger 16384 B (stall); same ip:port connect-timeout (0 B); alt port `:8444` connects and receives 16384 B before itself stalling (own independent 17000 B threshold) rather than being blocked outright — this is the spec's actual `EXPECT_MIN/MAX_BYTES` check, not a full 1 MiB transfer |
 | `egress-baseline` | none, `TOPOLOGY=egress`, `CHECK=external` | control for external commands | active |
 | `egress-sni-block` | `sni-block` on any port (`SNI_PORT=any`) toward the public address | external command | active |
 | `egress-freeze-tcp` / `egress-freeze-udp` | `freeze` (reply bytes > 17000) toward the public address, TCP / UDP | external command | active |
-| `sni-block` | `iptables -A FORWARD -p tcp -d <server> --dport 8443 -m string --algo bm --string blocked.example.test -j CONNMARK --set-mark 1` + `connmark --mark 1 -j DROP` (fallback: direct `-j DROP`) | TLS ClientHello with `allowed.example.test` is echoed completely; ClientHello with `blocked.example.test` stalls/resets with 0 echoed bytes after TCP connect | Pending |
+| `sni-block` | `iptables -A FORWARD -p tcp -d <server> --dport 8443 -m string --algo bm --string blocked.example.test -j CONNMARK --set-mark 1` + `connmark --mark 1 -j DROP` (fallback: direct `-j DROP`) | TLS ClientHello with `allowed.example.test` is echoed completely; ClientHello with `blocked.example.test` stalls/resets with 0 echoed bytes after TCP connect | PASS (rootless `local.sh`): allowed SNI echoed 85/85 B; blocked SNI connected, stalled with 0 B echoed |
 
 Every run also captures RST and ICMP packets at the client interface; any such
 packet fails the scenario (the TSPU drops silently). A scenario that expects a

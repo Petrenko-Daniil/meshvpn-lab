@@ -53,6 +53,8 @@ def tcp_client(a):
            "connected": False, "bytes": 0, "eof": False,
            "stalled": False, "reset": False, "error": None}
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if a.bind:
+        s.bind((a.bind, 0))
     s.settimeout(a.connect_timeout)
     t0 = time.monotonic()
     try:
@@ -139,6 +141,8 @@ def tls_client(a):
            "connected": False, "sent": len(hello), "bytes": 0,
            "eof": False, "stalled": False, "reset": False, "error": None}
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if a.bind:
+        s.bind((a.bind, 0))
     s.settimeout(a.connect_timeout)
     t0 = time.monotonic()
     try:
@@ -211,6 +215,11 @@ def main():
     tc.add_argument("--port", type=int, required=True)
     tc.add_argument("--connect-timeout", type=float, default=5)
     tc.add_argument("--stall", type=float, default=5)
+    tc.add_argument("--bind", default="",
+                     help="source IP to bind before connecting (e.g. to give the "
+                          "client a loopback address distinct from the target's, "
+                          "so a frozen/blocked target IP cannot alias the client's "
+                          "own source address in rootless loopback-only tests)")
     es = sub.add_parser("echo-server")
     es.add_argument("--bind", default="0.0.0.0")
     es.add_argument("--port", type=int, required=True)
@@ -220,6 +229,7 @@ def main():
     lc.add_argument("--sni", required=True)
     lc.add_argument("--connect-timeout", type=float, default=5)
     lc.add_argument("--stall", type=float, default=5)
+    lc.add_argument("--bind", default="", help="see tcp-client --bind")
     us = sub.add_parser("udp-server")
     us.add_argument("--bind", default="0.0.0.0")
     us.add_argument("--port", type=int, required=True)
