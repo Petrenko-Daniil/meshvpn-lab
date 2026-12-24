@@ -70,11 +70,11 @@ func main() {
 	}
 	defer func() { _ = srv.Close() }()
 
-	const password = "s12-obfs-dpi-test-password"
+	const password = "s12-obfs-dpi-test-password" //nolint:gosec // G101: local test fixture, not a real credential
 	inbound := meshbox.Hysteria2Inbound{
 		Tag:        "hy2-in",
 		ListenAddr: *bindIP,
-		ListenPort: uint16(*port),
+		ListenPort: uint16(*port), //nolint:gosec // G115: a CLI flag this tool's own invoker controls, not attacker input
 		Users:      []meshbox.User{{Key: "uid_1:d1", Password: password}},
 		TLS: meshbox.TLSServerConfig{
 			ServerName:  sni,
