@@ -29,6 +29,20 @@
 # Keys that only make sense for the netns topology of run.sh (TOPOLOGY,
 # TARGET, CHECK, EXPECT*, ...) are ignored. Local-only key: NETEM (arguments
 # for `tc qdisc ... netem` on the namespace uplink, e.g. "delay 300ms loss 5%").
+#
+# RULE=udp-whitelist approximates an entropy-based / protocol-whitelist DPI
+# policy: it does not match a specific protocol signature (unlike ip-block or
+# sni-block) but instead blocks a UDP flow toward --target-ip unless its
+# first packet looks like a recognized protocol. "Recognized" here is coarse:
+# the first payload byte falls in the QUIC v1 long-header range (0xc0-0xff),
+# which is what a plain (non-obfuscated) Hysteria2/QUIC handshake's Initial
+# packet looks like (see docs/adr and the 2026-12-23 salamander measurement).
+# nftables cannot compute Shannon entropy or do general pattern classification
+# in-kernel; this single-byte range check on the first (ct state new) packet
+# of each remote ip:port is the closest feasible proxy without a userspace
+# nfqueue classifier. It only inspects the literal first packet(s) seen
+# before any reply (conntrack "new"), not every packet, so it must not also
+# penalize plain Hysteria2's later 1-RTT short-header packets (0x40-0x7f).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,6 +60,7 @@ declare -A SC=(
   [FREEZE_DIRECTION]=both [FREEZE_THRESHOLD]=16384 [FREEZE_SECONDS]=120
   [SNI_PORT]=any [BLOCKED_SNI]=blocked.example.test [ALLOWED_SNI]=allowed.example.test
   [NETEM]=""
+  [WHITELIST_MIN_BYTE]=0xc0 [WHITELIST_TIMEOUT]=120
 )
 IGNORED_KEYS=" TOPOLOGY TARGET CHECK TOTAL_BYTES STALL_SECONDS CONNECT_TIMEOUT EXPECT EXPECT_MIN_BYTES EXPECT_MAX_BYTES ALT_PORT "
 
@@ -93,6 +108,7 @@ render_nft() {
   echo "table inet $TABLE {"
   [[ -z "$TARGETS" ]] || printf '  set targets { type ipv4_addr; elements = { %s }; }\n' "$TARGETS"
   [[ "${SC[RULE]}" != freeze-per-ip ]] || echo "  set frozen_ip { type ipv4_addr; flags dynamic,timeout; }"
+  [[ "${SC[RULE]}" != udp-whitelist ]] || echo "  set unknown_udp { type ipv4_addr . inet_service; flags dynamic,timeout; }"
   local chain hook addr
   for chain in out in; do
     if [[ $chain == out ]]; then hook=output addr=daddr; else hook=input addr=saddr; fi
@@ -109,6 +125,11 @@ render_nft() {
       ip-block)
         [[ -n "$TARGETS" ]] || die "ip-block needs --target-ip"
         echo "    ip $addr @targets counter drop" ;;
+      udp-whitelist)
+        [[ -n "$TARGETS" ]] || die "udp-whitelist needs --target-ip"
+        local rport; [[ $chain == out ]] && rport=dport || rport=sport
+        echo "    ip $addr . udp $rport @unknown_udp counter drop"
+        echo "    ip $addr @targets meta l4proto udp ct state new @th,64,8 < ${SC[WHITELIST_MIN_BYTE]} add @unknown_udp { ip $addr . udp $rport timeout ${SC[WHITELIST_TIMEOUT]}s } counter drop" ;;
       *) die "RULE '${SC[RULE]}' is not supported in local mode" ;;
     esac
     echo "  }"

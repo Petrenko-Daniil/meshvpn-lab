@@ -75,8 +75,21 @@ lab/censor/local.sh rules --scenario ip-block --target-ip 192.0.2.10   # print t
 - Scenario files are the same as for `run.sh`; topology/check keys (`TOPOLOGY`,
   `TARGET`, `CHECK`, `EXPECT*`, ...) are ignored, the target comes from
   `--target-ip` (repeatable, comma list). Supported `RULE`s: `none`, `freeze`,
-  `freeze-per-ip`, `ip-block`, `sni-block`. Local-only key `NETEM`
-  (`tc netem` arguments, e.g. `NETEM="delay 300ms loss 5%"`).
+  `freeze-per-ip`, `ip-block`, `sni-block`, `udp-whitelist` (local-only,
+  below). Local-only key `NETEM` (`tc netem` arguments, e.g.
+  `NETEM="delay 300ms loss 5%"`).
+- `RULE=udp-whitelist` (local-only, scenario `udp-whitelist`) approximates an
+  entropy-based / protocol-whitelist DPI policy: instead of matching a known
+  bad signature, it blocks a UDP flow toward `--target-ip` unless its first
+  packet (conntrack `new`) falls in the QUIC v1 long-header byte range
+  (`0xc0-0xff`, i.e. "looks like a recognized protocol handshake"). nftables
+  cannot compute entropy or run a general classifier in-kernel, so this
+  single first-byte range check is the closest feasible in-kernel proxy for
+  that policy class; a real entropy/whitelist classifier would need a
+  userspace helper bridged via `NFQUEUE`. Used by
+  `lab/spikes/s12-salamander-dpi` (issue #28) to compare plain Hysteria2
+  (QUIC-looking Initial, passes) against salamander-obfuscated Hysteria2
+  (uniformly random first byte, mostly blocked) under this policy.
 - `freeze` without `--target-ip` freezes every non-loopback flow; `sni-block`
   without it matches any destination (`SNI_PORT=any` by default here).
 - `--at N` applies the rules N s after the command started, `--clear-after M`
