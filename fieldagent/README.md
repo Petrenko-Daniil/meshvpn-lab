@@ -39,19 +39,30 @@ TUN device, system proxy, route, DNS or firewall change. Only the requests of a
   installation (steps and errors, never the tester token), and that temporary
   uninstall copy.
 * Reports contain build, platform, sequence, time, update events and check
-  results with a fixed set of error classes, plus whether an active TUN was
-  detected (`tun`, `none`, or `unknown`) and whether probe bypass was direct,
-  failed, or not attempted. No adapter names, local addresses, or process names
-  are reported. The tester is identified by the token only. The collector does
-  not store client addresses.
-* If a TUN is carrying default traffic, network checks try to bind to the
-  physical default-gateway interface. This makes the checks describe the
-  tester's ISP connection; the ISP can see those probe connections. This
-  applies to `tcp`, `tls`, `udp`, `quic`, `https`, and the node connection for
-  `tunnel` checks. Binding is best effort and uses no administrator rights.
-  If the physical route cannot be selected or binding fails, checks continue
-  on the normal route and the report marks bypass as failed. Manifests, reports,
-  and updates always use the normal route.
+  results with a fixed set of error classes, plus aggregate address-free
+  routing diagnostics: whether an active TUN was detected (`vpn`: `tun`,
+  `none`, or `unknown`), the route plan (`route_plan`: `no_tun`,
+  `no_physical_default`, `binding_ready`, or `query_failed`), whether socket
+  binding was accepted (`bind_result`: `accepted`, `failed`, or `skipped`),
+  the observed probe path (`probe_path`: `local`, `physical`, or `unknown`),
+  and the summary `probe_bypass` (`direct` only when verified `physical`,
+  `failed`, `unknown`, or `not-attempted`). Individual check results also
+  carry `bind_result` and `probe_path`. No adapter names, interface indexes,
+  local addresses, or process names are reported. The tester is identified by
+  the token only. The collector does not store client addresses.
+* If a TUN is carrying default traffic, network checks try to bind both to
+  the physical default-gateway interface and to its local IPv4/IPv6 address.
+  This makes the checks describe the tester's ISP connection; the ISP can see
+  those probe connections. This applies to `tcp`, `tls`, `udp`, `quic`,
+  `https`, and the node connection for `tunnel` checks (`bind_interface` plus
+  `inet4_bind_address`/`inet6_bind_address`). Binding is best effort and uses
+  no administrator rights. If the physical route cannot be selected or binding
+  fails, checks fall back safely to the normal route and report binding as
+  failed. The observed path (`local`, `physical`, or `unknown`) is determined
+  from observable facts (socket local address, OS route lookup, interface
+  forwarding/weak-host-send state, and TCP connect RTT relative to UDP echo
+  RTT), never from `setsockopt` acceptance alone. Manifests, reports, and
+  updates always use the normal route.
 
 ## Updates
 

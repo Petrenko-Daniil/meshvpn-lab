@@ -34,16 +34,19 @@ const (
 // Report is what a tester's machine sends. No host name, user name or local
 // address: the collector knows the tester by the token only.
 type Report struct {
-	V        int      `json:"v"`
-	Build    int      `json:"build"`
-	Platform string   `json:"platform"`
-	Seq      uint64   `json:"seq"`
-	Time     int64    `json:"time"`
-	Events   []string `json:"events,omitempty"`
-	Elevated bool     `json:"elevated,omitempty"`     // extended install mode
-	VPN      string   `json:"vpn,omitempty"`          // tun, none, or unknown
-	Bypass   string   `json:"probe_bypass,omitempty"` // direct, failed, or not-attempted
-	Results  []Result `json:"results"`
+	V          int      `json:"v"`
+	Build      int      `json:"build"`
+	Platform   string   `json:"platform"`
+	Seq        uint64   `json:"seq"`
+	Time       int64    `json:"time"`
+	Events     []string `json:"events,omitempty"`
+	Elevated   bool     `json:"elevated,omitempty"`     // extended install mode
+	VPN        string   `json:"vpn,omitempty"`          // tun, none, or unknown
+	RoutePlan  string   `json:"route_plan,omitempty"`   // no_tun, no_physical_default, binding_ready, or query_failed
+	BindResult string   `json:"bind_result,omitempty"`  // accepted, failed, or skipped
+	ProbePath  string   `json:"probe_path,omitempty"`   // local, physical, or unknown
+	Bypass     string   `json:"probe_bypass,omitempty"` // direct (verified physical), failed, unknown, or not-attempted
+	Results    []Result `json:"results"`
 }
 
 // Agent performs one scheduled cycle. The scheduler starts a new process each
@@ -327,6 +330,7 @@ func (a *Agent) check(ctx context.Context, m Manifest, s *state, fresh bool) {
 	p := &Prober{AllowPrivate: a.AllowPrivate}
 	res, used := p.Run(ctx, m.Checks, budget)
 	s.DayBytes = before + used
+	a.log("route vpn=%s plan=%s bind=%s path=%s bypass=%s", p.VPN, p.RoutePlan, p.BindResult, p.ProbePath, p.Bypass)
 	for i, r := range res {
 		c := m.Checks[i]
 		target := c.Addr
@@ -336,10 +340,11 @@ func (a *Agent) check(ctx context.Context, m Manifest, s *state, fresh bool) {
 		if c.Node != nil {
 			target = fmt.Sprintf("%s via %s %s:%d", c.URL, c.Node.Protocol, c.Node.Server, c.Node.Port)
 		}
-		a.log("check %s %s %s sni=%q ok=%d/%d ms=%d bytes=%d %s", r.ID, r.Type, target, c.SNI, r.Successes, r.Attempts, r.MS, r.Bytes, r.detail)
+		a.log("check %s %s %s sni=%q ok=%d/%d ms=%d bytes=%d bind=%s path=%s %s", r.ID, r.Type, target, c.SNI, r.Successes, r.Attempts, r.MS, r.Bytes, r.BindResult, r.ProbePath, r.detail)
 	}
 	body, err := json.Marshal(Report{
-		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Elevated: a.Guard != nil, VPN: p.VPN, Bypass: p.Bypass, Results: res,
+		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Elevated: a.Guard != nil,
+		VPN: p.VPN, RoutePlan: p.RoutePlan, BindResult: p.BindResult, ProbePath: p.ProbePath, Bypass: p.Bypass, Results: res,
 	})
 	if err == nil {
 		err = spool(a.Dir, now, body)
