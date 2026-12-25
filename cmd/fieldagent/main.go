@@ -101,8 +101,15 @@ func installer(extended bool) (fieldagent.Installer, error) {
 }
 
 func interactive(cmd string, args []string) error {
+	self, _ := os.Executable()
+	logIfInstall := func(format string, a ...any) {
+		if cmd == "" || cmd == "install" {
+			fieldagent.LogInstall(self, format, a...)
+		}
+	}
 	normal, err := installer(false)
 	if err != nil {
+		logIfInstall("init installer failed: %v", err)
 		return err
 	}
 	fs := flag.NewFlagSet("fieldagent "+cmd, flag.ContinueOnError)
@@ -110,6 +117,7 @@ func interactive(cmd string, args []string) error {
 	extended := fs.Bool("extended", false, "extended mode (administrator rights)")
 	starter := fs.String("user", "", "internal: SID of the user who started the installation")
 	if err := fs.Parse(args); err != nil {
+		logIfInstall("parse args failed: %v", err)
 		return err
 	}
 	ext, extErr := installer(true)
@@ -143,36 +151,52 @@ func interactive(cmd string, args []string) error {
 		}
 		return uninstall(normal)
 	}
+	fieldagent.LogInstall(normal.Source, "interactive install: build=%s platform=%s/%s extended=%v", build, runtime.GOOS, runtime.GOARCH, *extended)
 	if _, err := fieldagent.ParsePublicKeys(releaseKeys); err != nil {
+		fieldagent.LogInstall(normal.Source, "release keys error: %v", err)
 		return err
 	}
 	if !*extended {
 		if hasExt {
-			return errors.New("установлен расширенный режим: сначала удалите его")
+			err := errors.New("установлен расширенный режим: сначала удалите его")
+			fieldagent.LogInstall(normal.Source, "error: %v", err)
+			return err
 		}
 		return normal.Install(*config)
 	}
 	if extErr != nil {
+		fieldagent.LogInstall(normal.Source, "extended installer error: %v", extErr)
 		return extErr
 	}
 	if normal.Installed() {
-		return errors.New("установлен обычный режим: сначала удалите его")
+		err := errors.New("установлен обычный режим: сначала удалите его")
+		fieldagent.LogInstall(normal.Source, "error: %v", err)
+		return err
 	}
 	path, err := filepath.Abs(*config)
 	if err != nil {
+		fieldagent.LogInstall(normal.Source, "config abs error: %v", err)
 		return err
 	}
 	sid, err := fieldagent.CurrentSID()
 	if err != nil {
+		fieldagent.LogInstall(normal.Source, "current SID error: %v", err)
 		return err
 	}
 	if !fieldagent.Elevated() {
 		fmt.Println("Windows сейчас спросит разрешение администратора. Установка продолжится в новом окне.")
-		return fieldagent.RunElevated(ext.Source, "install", "-extended", "-user", sid, "-config", path)
+		fieldagent.LogInstall(ext.Source, "launching elevated installer")
+		err := fieldagent.RunElevated(ext.Source, "install", "-extended", "-user", sid, "-config", path)
+		if err != nil {
+			fieldagent.LogInstall(ext.Source, "elevated launch error: %v", err)
+		}
+		return err
 	}
 	// With another account's password the task would belong to that account.
 	if *starter != "" && *starter != sid {
-		return errors.New("расширенный режим возможен, только если ваша учётная запись сама является администратором")
+		err := errors.New("расширенный режим возможен, только если ваша учётная запись сама является администратором")
+		fieldagent.LogInstall(ext.Source, "error: %v", err)
+		return err
 	}
 	ext.User = sid
 	return ext.Install(path)

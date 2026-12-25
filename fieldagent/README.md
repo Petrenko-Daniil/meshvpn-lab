@@ -35,7 +35,9 @@ TUN device, system proxy, route, DNS or firewall change. Only the requests of a
   `systemctl --user`) with fixed arguments; removal on Windows may continue in a
   temporary copy of the agent (not in extended mode).
 * Files are written inside the agent directory only. Exceptions: the Linux
-  systemd user units and that temporary uninstall copy.
+  systemd user units, `install.log` next to the downloaded executable during
+  installation (steps and errors, never the tester token), and that temporary
+  uninstall copy.
 * Reports contain build, platform, sequence, time, update events and check
   results with a fixed set of error classes. The tester is identified by the
   token only. The collector does not store client addresses.
@@ -175,10 +177,16 @@ Tester steps (Windows):
 
 1. Put both files into one folder and double-click `fieldagent.exe`. The program
    is not code-signed, so SmartScreen may ask: "More info", "Run anyway".
+   If `fieldtest.json` is missing, a browser-renamed copy is accepted only when
+   exactly one file in the folder matches `fieldtest*.json` or
+   `fieldtest.json.txt`.
 2. Read the Russian description and type `да` to agree. Anything else cancels.
-3. Nothing else. A per-user task `MeshVPNFieldTest` runs it every 15 minutes, no
-   administrator rights (normal mode). Program and log:
-   `%LOCALAPPDATA%\MeshVPNFieldTest\`.
+3. Nothing else. A per-user task `MeshVPNFieldTest` is started once immediately
+   after registration (a failure of that immediate start is non-fatal) and then
+   runs every 15 minutes, no administrator rights (normal mode). Program and
+   log: `%LOCALAPPDATA%\MeshVPNFieldTest\`. Installation steps and errors
+   (never the tester token) are also written to `install.log` next to the
+   downloaded `fieldagent.exe`.
 4. To remove: double-click the downloaded file again and choose `1`.
 
 Linux: `./fieldagent install`, `./fieldagent uninstall` (systemd user timer;

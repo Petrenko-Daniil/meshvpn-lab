@@ -15,6 +15,8 @@ var fixedTime = time.Unix(1_700_000_000, 0)
 type fakeScheduler struct {
 	registered string
 	fail       bool
+	started    int
+	startFail  bool
 }
 
 func (f *fakeScheduler) Register(exe, _ string) error {
@@ -24,13 +26,20 @@ func (f *fakeScheduler) Register(exe, _ string) error {
 	f.registered = exe
 	return nil
 }
+func (f *fakeScheduler) Start() error {
+	f.started++
+	if f.startFail {
+		return errors.New("task start refused")
+	}
+	return nil
+}
 func (f *fakeScheduler) Unregister() error { f.registered = ""; return nil }
 
 func testInstaller(t *testing.T, answer string) (Installer, *fakeScheduler, string, *bytes.Buffer) {
 	t.Helper()
 	src := t.TempDir()
 	bin, cfg := filepath.Join(src, "download"), filepath.Join(src, "fieldtest.json")
-	conf := `{"collector_url":"https://192.0.2.1:18443/x/","cert_sha256":"` + strings.Repeat("a", 64) + `","token":"t"}`
+	conf := `{"collector_url":"https://192.0.2.1:18443/x/","cert_sha256":"` + strings.Repeat("a", 64) + `","token":"secret-tester-token-123"}`
 	for path, s := range map[string]string{bin: "binary", cfg: conf} {
 		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
 			t.Fatal(err)
@@ -41,6 +50,15 @@ func testInstaller(t *testing.T, answer string) (Installer, *fakeScheduler, stri
 		Dir: filepath.Join(t.TempDir(), "agent"), ExeName: "fieldagent", Source: bin,
 		Scheduler: sched, In: strings.NewReader(answer), Out: out,
 	}, sched, cfg, out
+}
+
+func readInstallLog(t *testing.T, i Installer) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(i.Source), InstallLogFile)) //nolint:gosec // test dir
+	if err != nil {
+		t.Fatalf("read install.log: %v", err)
+	}
+	return string(b)
 }
 
 func TestInstallNeedsConsent(t *testing.T) {
@@ -64,8 +82,17 @@ func TestInstallUninstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(i.Exe())
-	if err != nil || string(b) != "binary" || sched.registered != i.Exe() || !i.Installed() {
-		t.Fatalf("not installed: %v %q", err, sched.registered)
+	if err != nil || string(b) != "binary" || sched.registered != i.Exe() || sched.started != 1 || !i.Installed() {
+		t.Fatalf("not installed: %v %q started=%d", err, sched.registered, sched.started)
+	}
+	ilog := readInstallLog(t, i)
+	for _, want := range []string{"install start:", "config validated ok", "consent accepted", "register task ok", "start task ok", "install complete"} {
+		if !strings.Contains(ilog, want) {
+			t.Errorf("install.log missing %q:\n%s", want, ilog)
+		}
+	}
+	if strings.Contains(ilog, "secret-tester-token-123") {
+		t.Fatalf("install.log leaked tester token:\n%s", ilog)
 	}
 	logf(i.Dir, fixedTime, "x")
 	if err := spool(i.Dir, fixedTime, []byte("{}")); err != nil {
@@ -79,15 +106,159 @@ func TestInstallUninstall(t *testing.T) {
 	}
 }
 
+func TestInstallStartFailureNonFatal(t *testing.T) {
+	i, sched, cfg, _ := testInstaller(t, "да\n")
+	sched.startFail = true
+	if err := i.Install(cfg); err != nil {
+		t.Fatalf("start failure must be non-fatal: %v", err)
+	}
+	if !i.Installed() || sched.registered != i.Exe() || sched.started != 1 {
+		t.Fatalf("installation broken: installed=%v registered=%q started=%d", i.Installed(), sched.registered, sched.started)
+	}
+	ilog := readInstallLog(t, i)
+	if !strings.Contains(ilog, "start task failed (non-fatal)") || strings.Contains(ilog, "secret-tester-token-123") {
+		t.Fatalf("unexpected install.log:\n%s", ilog)
+	}
+}
+
 func TestInstallSchedulerFailureLeavesNothing(t *testing.T) {
 	i, sched, cfg, _ := testInstaller(t, "да\n")
 	sched.fail = true
 	if i.Install(cfg) == nil {
 		t.Fatal("no error")
 	}
+	if sched.started != 0 {
+		t.Fatalf("started task despite register failure: %d", sched.started)
+	}
 	if _, err := os.Stat(i.Dir); !os.IsNotExist(err) {
 		t.Fatal("files left behind")
 	}
+	ilog := readInstallLog(t, i)
+	if !strings.Contains(ilog, "install failed:") || !strings.Contains(ilog, "denied") || strings.Contains(ilog, "secret-tester-token-123") {
+		t.Fatalf("unexpected install.log:\n%s", ilog)
+	}
+}
+
+func TestInstallLogRedactsToken(t *testing.T) {
+	// Even if a user accidentally pastes their token at the consent prompt, it is not logged.
+	i, _, cfg, _ := testInstaller(t, "secret-tester-token-123\n")
+	if err := i.Install(cfg); !errors.Is(err, ErrNoConsent) {
+		t.Fatalf("got %v", err)
+	}
+	ilog := readInstallLog(t, i)
+	if strings.Contains(ilog, "secret-tester-token-123") || !strings.Contains(ilog, "consent declined") {
+		t.Fatalf("unexpected install.log:\n%s", ilog)
+	}
+
+	p := filepath.Join(t.TempDir(), InstallLogFile)
+	appendInstallLog(p, fixedTime, []string{"tok-xyz"}, "error with tok-xyz\nsecond line")
+	b, err := os.ReadFile(p) //nolint:gosec // test file
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	if strings.Contains(got, "tok-xyz") || !strings.Contains(got, "[REDACTED]") || !strings.Contains(got, `\n`) {
+		t.Fatalf("unexpected redacted log: %q", got)
+	}
+}
+
+func TestInstallConfigVariants(t *testing.T) {
+	conf := func(tok string) string {
+		return `{"collector_url":"https://192.0.2.1:18443/x/","cert_sha256":"` + strings.Repeat("a", 64) + `","token":"` + tok + `"}`
+	}
+	newCase := func(t *testing.T, files map[string]string) (Installer, string) {
+		t.Helper()
+		src := t.TempDir()
+		bin := filepath.Join(src, "fieldagent.exe")
+		if err := os.WriteFile(bin, []byte("binary"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for name, content := range files {
+			if err := os.WriteFile(filepath.Join(src, name), []byte(content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		i := Installer{
+			Dir: filepath.Join(t.TempDir(), "agent"), ExeName: "fieldagent.exe", Source: bin,
+			Scheduler: &fakeScheduler{}, In: strings.NewReader("да\n"), Out: &bytes.Buffer{},
+		}
+		return i, filepath.Join(src, "fieldtest.json")
+	}
+
+	// Single browser-renamed variants work.
+	for _, name := range []string{"fieldtest (1).json", "fieldtest.json.txt", "Fieldtest-copy.json"} {
+		t.Run("single/"+name, func(t *testing.T) {
+			i, cfg := newCase(t, map[string]string{name: conf("tok-variant")})
+			if err := i.Install(cfg); err != nil {
+				t.Fatalf("Install failed: %v", err)
+			}
+			got, err := LoadConfig(filepath.Join(i.Dir, configFile))
+			if err != nil || got.Token != "tok-variant" {
+				t.Fatalf("loaded %+v, err=%v", got, err)
+			}
+			ilog := readInstallLog(t, i)
+			if !strings.Contains(ilog, name) || strings.Contains(ilog, "tok-variant") {
+				t.Fatalf("unexpected install.log:\n%s", ilog)
+			}
+		})
+	}
+
+	// Exact fieldtest.json wins even when variants also exist.
+	t.Run("exact_wins", func(t *testing.T) {
+		i, cfg := newCase(t, map[string]string{
+			"fieldtest.json":     conf("tok-exact"),
+			"fieldtest (1).json": conf("tok-other"),
+		})
+		if err := i.Install(cfg); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadConfig(filepath.Join(i.Dir, configFile))
+		if err != nil || got.Token != "tok-exact" {
+			t.Fatalf("loaded %+v, err=%v", got, err)
+		}
+	})
+
+	// Multiple matching variants are refused.
+	for name, files := range map[string]map[string]string{
+		"two_numbered": {"fieldtest (1).json": conf("a"), "fieldtest (2).json": conf("b")},
+		"json_and_txt": {"fieldtest (1).json": conf("a"), "fieldtest.json.txt": conf("b")},
+	} {
+		t.Run("ambiguous/"+name, func(t *testing.T) {
+			i, cfg := newCase(t, files)
+			if err := i.Install(cfg); err == nil {
+				t.Fatal("expected error for multiple config files")
+			}
+			if i.Installed() {
+				t.Fatal("installed despite ambiguous config")
+			}
+			if !strings.Contains(readInstallLog(t, i), "несколько файлов настроек") {
+				t.Fatalf("install.log missing ambiguity error:\n%s", readInstallLog(t, i))
+			}
+		})
+	}
+
+	// Non-matching files and directories are ignored.
+	t.Run("no_match", func(t *testing.T) {
+		i, cfg := newCase(t, map[string]string{
+			"other.json":        conf("a"),
+			"fieldtest.txt":     conf("b"),
+			"fieldtest (1).txt": conf("c"),
+		})
+		if err := os.Mkdir(filepath.Join(filepath.Dir(cfg), "fieldtest-dir.json"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := i.Install(cfg); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected ErrNotExist, got %v", err)
+		}
+	})
+
+	// An explicit non-fieldtest.json path does not fall back.
+	t.Run("explicit_path", func(t *testing.T) {
+		i, cfg := newCase(t, map[string]string{"fieldtest (1).json": conf("a")})
+		if err := i.Install(filepath.Join(filepath.Dir(cfg), "custom.json")); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("expected ErrNotExist, got %v", err)
+		}
+	})
 }
 
 func TestSchedulers(t *testing.T) {
@@ -118,11 +289,15 @@ func TestSchedulers(t *testing.T) {
 	if err := st.Register(`C:\Users\a&b\fieldagent.exe`, dir); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.Start(); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.Unregister(); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 3 || !strings.Contains(calls[0], "/Create /F /TN "+TaskName+" /XML") ||
-		!strings.Contains(calls[1], "/End") || !strings.Contains(calls[2], "/Delete") {
+	if len(calls) != 4 || !strings.Contains(calls[0], "/Create /F /TN "+TaskName+" /XML") ||
+		!strings.Contains(calls[1], "/Run /TN "+TaskName) ||
+		!strings.Contains(calls[2], "/End") || !strings.Contains(calls[3], "/Delete") {
 		t.Fatalf("%v", calls)
 	}
 	x := taskXML("S-1-5-21-1", `C:\Users\Тест a&b\fieldagent.exe`, false)

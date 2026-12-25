@@ -100,6 +100,11 @@ func (s Schtasks) Register(exe, dir string) error {
 	return s.run(schtasksPath(), "/Create", "/F", "/TN", TaskName, "/XML", path)
 }
 
+// Start runs the registered task once immediately.
+func (s Schtasks) Start() error {
+	return s.run(schtasksPath(), "/Run", "/TN", TaskName)
+}
+
 // Unregister stops a running instance and deletes the task. A task that is
 // already gone is not an error.
 func (s Schtasks) Unregister() error {
