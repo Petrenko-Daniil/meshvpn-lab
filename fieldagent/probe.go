@@ -23,24 +23,30 @@ import (
 const UDPMagic = "mvfield1"
 
 // Result is one check outcome. It deliberately carries no free-form error
-// text: Go network errors contain local addresses.
+// text, adapter names, interface indexes, or local addresses.
 type Result struct {
-	ID        string `json:"id"`
-	Type      string `json:"type"`
-	OK        bool   `json:"ok"`
-	Error     string `json:"error,omitempty"` // error class, see classify
-	Attempts  int    `json:"attempts"`
-	Successes int    `json:"successes"`
-	MS        int64  `json:"ms"`                // median of successful attempts
-	TTFBMS    int64  `json:"ttfb_ms,omitempty"` // downloads
-	Bytes     int64  `json:"bytes,omitempty"`
-	Status    int    `json:"status,omitempty"`
-	RemoteIP  string `json:"remote_ip,omitempty"`
-	TLSVer    string `json:"tls_version,omitempty"`
-	CertSHA   string `json:"cert_sha256,omitempty"`
-	CertOK    *bool  `json:"cert_valid,omitempty"`
+	ID         string `json:"id"`
+	Type       string `json:"type"`
+	OK         bool   `json:"ok"`
+	Error      string `json:"error,omitempty"` // error class, see classify
+	Attempts   int    `json:"attempts"`
+	Successes  int    `json:"successes"`
+	MS         int64  `json:"ms"`                // median of successful attempts
+	TTFBMS     int64  `json:"ttfb_ms,omitempty"` // downloads
+	Bytes      int64  `json:"bytes,omitempty"`
+	Status     int    `json:"status,omitempty"`
+	RemoteIP   string `json:"remote_ip,omitempty"`
+	TLSVer     string `json:"tls_version,omitempty"`
+	CertSHA    string `json:"cert_sha256,omitempty"`
+	CertOK     *bool  `json:"cert_valid,omitempty"`
+	BindResult string `json:"bind_result,omitempty"` // accepted, failed, or skipped
+	ProbePath  string `json:"probe_path,omitempty"`  // local, physical, or unknown
 
-	detail string // for the local log only
+	detail         string // for the local log only
+	connectTimes   []int64
+	obsLocalIP     netip.Addr
+	obsRemoteIP    netip.Addr
+	boundLocalAddr bool
 }
 
 var (
@@ -54,26 +60,14 @@ type Prober struct {
 	// agent must not be usable to scan a tester's home network.
 	AllowPrivate bool
 	VPN          string
+	RoutePlan    string
+	BindResult   string
+	ProbePath    string
 	Bypass       string
 	binding      *probeBinding
 
-	mu       sync.Mutex
-	statusMu sync.Mutex
-	budget   int64
-}
-
-func (p *Prober) markBindFailed() {
-	p.statusMu.Lock()
-	p.Bypass = "failed"
-	p.statusMu.Unlock()
-}
-
-func (p *Prober) markBindDirect() {
-	p.statusMu.Lock()
-	if p.Bypass != "failed" {
-		p.Bypass = "direct"
-	}
-	p.statusMu.Unlock()
+	mu     sync.Mutex
+	budget int64
 }
 
 func publicAddr(ip netip.Addr) bool {
@@ -89,7 +83,84 @@ func publicAddr(ip netip.Addr) bool {
 	return true
 }
 
-func (p *Prober) dialer() *net.Dialer { return platformProbeDialer(p) }
+func (p *Prober) dialContext(ctx context.Context, network, addr string) (net.Conn, attemptDiag, error) {
+	diag := attemptDiag{bindResult: bindSkipped, connectMS: -1}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, diag, err
+	}
+	var ips []netip.Addr
+	if ip, parseErr := netip.ParseAddr(host); parseErr == nil {
+		ips = []netip.Addr{ip.Unmap()}
+	} else {
+		resolved, lookupErr := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if lookupErr != nil {
+			return nil, diag, lookupErr
+		}
+		if len(resolved) == 0 {
+			return nil, diag, errors.New("no addresses")
+		}
+		ips = orderResolvedIPs(resolved, p.binding)
+	}
+	var firstErr error
+	firstDiag := diag
+	for i, ip := range ips {
+		if !p.AllowPrivate && !publicAddr(ip) {
+			return nil, diag, errBlocked
+		}
+		conn, d, dialErr := p.dialIP(ctx, network, ip, port)
+		if dialErr == nil {
+			return conn, d, nil
+		}
+		if i == 0 {
+			firstErr, firstDiag = dialErr, d
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return nil, firstDiag, firstErr
+}
+
+func (p *Prober) dialIP(ctx context.Context, network string, ip netip.Addr, port string) (net.Conn, attemptDiag, error) {
+	ip = ip.Unmap()
+	netFam := familyNetwork(network, ip)
+	isTCP := netFam == "tcp4" || netFam == "tcp6" || netFam == "tcp"
+	target := net.JoinHostPort(ip.String(), port)
+	if p.binding == nil || ip.IsLoopback() {
+		return dialPlain(ctx, p, netFam, target, ip, isTCP, bindSkipped)
+	}
+	return platformDialBound(ctx, p, netFam, target, ip, isTCP)
+}
+
+func (p *Prober) resolveUDPAddr(ctx context.Context, addr string) (*net.UDPAddr, error) {
+	host, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	port, err := net.DefaultResolver.LookupPort(ctx, "udp", portStr)
+	if err != nil {
+		return nil, err
+	}
+	var ip netip.Addr
+	if parsed, parseErr := netip.ParseAddr(host); parseErr == nil {
+		ip = parsed.Unmap()
+	} else {
+		resolved, lookupErr := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		if lookupErr != nil {
+			return nil, lookupErr
+		}
+		ordered := orderResolvedIPs(resolved, p.binding)
+		if len(ordered) == 0 {
+			return nil, errors.New("no udp address")
+		}
+		ip = ordered[0]
+	}
+	if !p.AllowPrivate && !publicAddr(ip) {
+		return nil, errBlocked
+	}
+	return &net.UDPAddr{IP: ip.AsSlice(), Port: port}, nil
+}
 
 // reserve takes up to n bytes from the run budget.
 func (p *Prober) reserve(n int64) int64 {
@@ -110,7 +181,8 @@ func (p *Prober) refund(n int64) {
 // downloaded bytes, and returns the results in manifest order and the bytes
 // used.
 func (p *Prober) Run(ctx context.Context, checks []Check, budget int64) ([]Result, int64) {
-	p.VPN, p.Bypass, p.binding = safeProbeRoutePlan()
+	rp := safeProbeRoutePlan()
+	p.binding = rp.binding
 	budget = max(min(budget, MaxRunBytes), 0)
 	p.budget = budget
 	ctx, cancel := context.WithTimeout(ctx, MaxRunDuration)
@@ -131,11 +203,84 @@ func (p *Prober) Run(ctx context.Context, checks []Check, budget int64) ([]Resul
 		}()
 	}
 	wg.Wait()
+	p.VPN, p.RoutePlan, p.BindResult, p.ProbePath, p.Bypass = finalizeProbeResults(rp, res, safeBestRouteClass)
 	return res, budget - p.budget
 }
 
+func finalizeProbeResults(rp *routePlan, res []Result, routeCheck func(*routePlan, netip.Addr, netip.Addr, bool) routeClass) (vpn, plan, bindRes, probePath, bypass string) {
+	if rp == nil {
+		rp = &routePlan{vpn: "unknown", plan: routePlanQueryFailed}
+	}
+	udpByIP := make(map[netip.Addr]int64)
+	minUDPMS := int64(-1)
+	for _, r := range res {
+		if r.Type != CheckUDP || !r.OK {
+			continue
+		}
+		if minUDPMS < 0 || r.MS < minUDPMS {
+			minUDPMS = r.MS
+		}
+		if r.obsRemoteIP.IsValid() {
+			ip := r.obsRemoteIP.Unmap()
+			if prev, ok := udpByIP[ip]; !ok || r.MS < prev {
+				udpByIP[ip] = r.MS
+			}
+		}
+	}
+	for i := range res {
+		r := &res[i]
+		if r.BindResult == "" {
+			r.BindResult = bindSkipped
+		}
+		if r.Error == "unsupported" || r.Error == "blocked_destination" || r.Attempts == 0 {
+			continue
+		}
+		tcpConnectMS := int64(-1)
+		if len(r.connectTimes) > 0 {
+			tcpConnectMS = median(r.connectTimes)
+		}
+		udpRefMS := int64(-1)
+		udpSameIP := false
+		if r.obsRemoteIP.IsValid() {
+			if ms, ok := udpByIP[r.obsRemoteIP.Unmap()]; ok {
+				udpRefMS = ms
+				udpSameIP = true
+			}
+		}
+		if !udpSameIP && minUDPMS >= 0 {
+			udpRefMS = minUDPMS
+		}
+		srcForRoute := r.obsLocalIP
+		if !srcForRoute.IsValid() && r.boundLocalAddr && rp.binding != nil {
+			srcForRoute = rp.binding.localNetipFor(r.obsRemoteIP)
+		}
+		var bestRC routeClass
+		if routeCheck != nil && r.obsRemoteIP.IsValid() {
+			bestRC = routeCheck(rp, srcForRoute, r.obsRemoteIP, r.BindResult == bindAccepted)
+		}
+		r.ProbePath = determineProbePath(pathObservation{
+			vpn:             rp.vpn,
+			routePlan:       rp.plan,
+			bindResult:      r.BindResult,
+			boundLocalAddr:  r.boundLocalAddr,
+			localAddrClass:  rp.classifyAddr(r.obsLocalIP),
+			bestRouteClass:  bestRC,
+			ifaceBypassRisk: rp.bypassRiskFor(r.obsRemoteIP),
+			tcpConnectMS:    tcpConnectMS,
+			udpRefMS:        udpRefMS,
+			udpSameIP:       udpSameIP,
+		})
+	}
+	vpn = rp.vpn
+	plan = rp.plan
+	bindRes = aggregateBindResult(plan, res)
+	probePath = aggregateProbePath(res)
+	bypass = deriveBypass(plan, bindRes, probePath)
+	return vpn, plan, bindRes, probePath, bypass
+}
+
 func (p *Prober) one(ctx context.Context, c Check) (r Result) {
-	r = Result{ID: c.ID, Type: c.Type}
+	r = Result{ID: c.ID, Type: c.Type, BindResult: bindSkipped}
 	if c.unsupported {
 		r.Error = "unsupported"
 		return r
@@ -158,30 +303,45 @@ func (p *Prober) one(ctx context.Context, c Check) (r Result) {
 		}
 		actx, cancel := context.WithTimeout(ctx, timeout)
 		start := time.Now()
+		var diag attemptDiag
 		var err error
 		switch c.Type {
 		case CheckTCP:
-			err = p.tcp(actx, c, &r)
+			diag, err = p.tcp(actx, c, &r)
 		case CheckTLS:
-			err = p.tls(actx, c, &r)
+			diag, err = p.tls(actx, c, &r)
 		case CheckUDP:
-			err = p.udp(actx, c)
+			diag, err = p.udp(actx, c, &r)
 		case CheckQUIC:
-			err = p.quic(actx, c, &r)
+			diag, err = p.quic(actx, c, &r)
 		case CheckHTTPS:
-			err = p.https(actx, c, &r)
+			diag, err = p.https(actx, c, &r)
 		case CheckTunnel:
-			err = p.tunnel(actx, c, &r)
+			diag, err = p.tunnel(actx, c, &r)
 		default:
+			diag = attemptDiag{bindResult: bindSkipped, connectMS: -1}
 			err = errors.New("unknown check type")
 		}
 		cancel()
 		r.Attempts++
+		r.BindResult = mergeBindResult(r.BindResult, diag.bindResult)
+		if diag.boundLocalAddr {
+			r.boundLocalAddr = true
+		}
+		if diag.localIP.IsValid() {
+			r.obsLocalIP = diag.localIP
+		}
+		if diag.remoteIP.IsValid() {
+			r.obsRemoteIP = diag.remoteIP
+		}
+		if diag.connectMS >= 0 {
+			r.connectTimes = append(r.connectTimes, diag.connectMS)
+		}
 		if err != nil {
 			r.Error, r.detail = classify(err), err.Error()
 			if errors.Is(err, errBindFailure) {
 				r.Error = "probe_bind_failed"
-				p.markBindFailed()
+				r.BindResult = bindFailed
 			}
 			continue
 		}
@@ -195,28 +355,28 @@ func (p *Prober) one(ctx context.Context, c Check) (r Result) {
 	return r
 }
 
-func (p *Prober) tcp(ctx context.Context, c Check, r *Result) error {
-	conn, err := p.dialer().DialContext(ctx, "tcp", c.Addr)
+func (p *Prober) tcp(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	conn, diag, err := p.dialContext(ctx, "tcp", c.Addr)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	r.RemoteIP = hostOf(conn.RemoteAddr())
-	return conn.Close()
+	return diag, conn.Close()
 }
 
-func (p *Prober) tls(ctx context.Context, c Check, r *Result) error {
-	raw, err := p.dialer().DialContext(ctx, "tcp", c.Addr)
+func (p *Prober) tls(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	raw, diag, err := p.dialContext(ctx, "tcp", c.Addr)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	defer func() { _ = raw.Close() }()
 	r.RemoteIP = hostOf(raw.RemoteAddr())
 	conn := tls.Client(raw, measureTLS(c))
 	if err := conn.HandshakeContext(ctx); err != nil {
-		return fmt.Errorf("handshake: %w", err)
+		return diag, fmt.Errorf("handshake: %w", err)
 	}
 	recordTLS(r, conn.ConnectionState(), c.SNI)
-	return nil
+	return diag, nil
 }
 
 // measureTLS accepts any certificate: the probe reports it instead of failing,
@@ -242,12 +402,13 @@ func recordTLS(r *Result, st tls.ConnectionState, sni string) {
 	r.CertOK = &ok
 }
 
-func (p *Prober) udp(ctx context.Context, c Check) error {
-	conn, err := p.dialer().DialContext(ctx, "udp", c.Addr)
+func (p *Prober) udp(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	conn, diag, err := p.dialContext(ctx, "udp", c.Addr)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	defer func() { _ = conn.Close() }()
+	r.RemoteIP = hostOf(conn.RemoteAddr())
 	msg := make([]byte, 32)
 	copy(msg, UDPMagic)
 	_, _ = rand.Read(msg[len(UDPMagic):])
@@ -255,49 +416,50 @@ func (p *Prober) udp(ctx context.Context, c Check) error {
 		_ = conn.SetDeadline(d)
 	}
 	if _, err := conn.Write(msg); err != nil {
-		return err
+		return diag, err
 	}
 	buf := make([]byte, 64)
 	n, err := conn.Read(buf)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	if string(buf[:n]) != string(msg) {
-		return errors.New("unexpected udp reply")
+		return diag, errors.New("unexpected udp reply")
 	}
-	return nil
+	return diag, nil
 }
 
-func (p *Prober) quic(ctx context.Context, c Check, r *Result) error {
-	// Resolve and filter through a UDP "dial", which sends nothing.
-	probe, err := p.dialer().DialContext(ctx, "udp", c.Addr)
+func (p *Prober) quic(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	raddr, err := p.resolveUDPAddr(ctx, c.Addr)
 	if err != nil {
-		return err
+		return attemptDiag{bindResult: bindSkipped, connectMS: -1}, err
 	}
-	raddr, ok := probe.RemoteAddr().(*net.UDPAddr)
-	_ = probe.Close()
+	dst, ok := netip.AddrFromSlice(raddr.IP)
 	if !ok {
-		return errors.New("no udp address")
+		return attemptDiag{bindResult: bindSkipped, connectMS: -1}, errors.New("no udp address")
 	}
-	pc, err := platformListenUDP(p, raddr.IP.To4() != nil)
+	dst = dst.Unmap()
+	pc, diag, err := platformListenUDP(ctx, p, dst)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	defer func() { _ = pc.Close() }()
 	conf := measureTLS(c)
 	if len(conf.NextProtos) == 0 {
 		conf.NextProtos = []string{"h3"}
 	}
-	r.RemoteIP = raddr.IP.String()
+	r.RemoteIP = dst.String()
 	conn, err := quic.Dial(ctx, pc, raddr, conf, nil)
 	if err != nil {
-		return err
+		return diag, err
 	}
 	recordTLS(r, conn.ConnectionState().TLS, c.SNI)
-	return conn.CloseWithError(0, "")
+	return diag, conn.CloseWithError(0, "")
 }
 
-func (p *Prober) https(ctx context.Context, c Check, r *Result) error {
+func (p *Prober) https(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	var diagMu sync.Mutex
+	diag := attemptDiag{bindResult: bindSkipped, connectMS: -1}
 	tr := &http.Transport{
 		DisableKeepAlives: true,
 		ForceAttemptHTTP2: true,
@@ -306,14 +468,21 @@ func (p *Prober) https(ctx context.Context, c Check, r *Result) error {
 			if c.Addr != "" {
 				addr = c.Addr
 			}
-			conn, err := p.dialer().DialContext(ctx, network, addr)
+			conn, d, err := p.dialContext(ctx, network, addr)
+			diagMu.Lock()
+			diag = d
+			diagMu.Unlock()
 			if err == nil {
 				r.RemoteIP = hostOf(conn.RemoteAddr())
 			}
 			return conn, err
 		},
 	}
-	return p.download(ctx, tr, c, r)
+	err := p.download(ctx, tr, c, r)
+	diagMu.Lock()
+	out := diag
+	diagMu.Unlock()
+	return out, err
 }
 
 // download fetches at most c.MaxBytes of c.URL through tr. r keeps the partial

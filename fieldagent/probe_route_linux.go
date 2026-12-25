@@ -7,39 +7,42 @@ import (
 	"context"
 	"math/bits"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
-func probeRoutePlan() (string, string, *probeBinding, error) {
+func probeRoutePlan() (*routePlan, error) {
 	ifs, err := net.Interfaces()
 	if err != nil {
-		return "unknown", "failed", nil, err
+		return nil, err
 	}
 	byName := map[string]probeAdapter{}
 	for _, i := range ifs {
-		var v4, v6 net.IP
+		var cands []unicastAddr
 		addrs, _ := i.Addrs()
 		for _, a := range addrs {
 			ip, _, e := net.ParseCIDR(a.String())
 			if e == nil {
-				if ip.To4() != nil && v4 == nil {
-					v4 = ip.To4()
-				}
-				if ip.To4() == nil && v6 == nil {
-					v6 = ip
-				}
+				cands = append(cands, unicastAddr{ip: ip, usable: true, preferred: true})
 			}
 		}
+		v4, v6, allAddrs := pickUnicastAddrs(cands)
 		n := strings.ToLower(i.Name)
 		tun := strings.HasPrefix(n, "tun") || strings.HasPrefix(n, "tap") || strings.HasPrefix(n, "wg") || strings.HasPrefix(n, "tailscale") || strings.HasPrefix(n, "utun")
-		byName[i.Name] = probeAdapter{index: uint32(i.Index), up: i.Flags&net.FlagUp != 0, tun: tun, physical: !tun && i.Flags&net.FlagLoopback == 0, name: i.Name, local4: v4, local6: v6} //nolint:gosec // G115: OS interface index fits in uint32
+		byName[i.Name] = probeAdapter{
+			index: uint32(i.Index), //nolint:gosec // G115: OS interface index fits in uint32
+			up:    i.Flags&net.FlagUp != 0, tun: tun,
+			physical: !tun && i.Flags&net.FlagLoopback == 0,
+			name:     i.Name, local4: v4, local6: v6, addrs: allAddrs,
+		}
 	}
 	f, err := os.Open("/proc/net/route")
 	if err != nil {
-		return "unknown", "failed", nil, err
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 	s := bufio.NewScanner(f)
@@ -69,7 +72,7 @@ func probeRoutePlan() (string, string, *probeBinding, error) {
 		routes = append(routes, probeRoute{index: a.index, family: 4, prefix: prefix, metric: uint32(metric), gateway: flags&2 != 0})
 	}
 	if s.Err() != nil {
-		return "unknown", "failed", nil, s.Err()
+		return nil, s.Err()
 	}
 	if f6, e := os.Open("/proc/net/ipv6_route"); e == nil {
 		defer func() { _ = f6.Close() }()
@@ -92,19 +95,12 @@ func probeRoutePlan() (string, string, *probeBinding, error) {
 			routes = append(routes, probeRoute{index: a.index, family: 6, prefix: int(prefix64), metric: uint32(metric64), gateway: nextHop != ""})
 		}
 		if s6.Err() != nil {
-			return "unknown", "failed", nil, s6.Err()
+			return nil, s6.Err()
 		}
 	} else if !os.IsNotExist(e) {
-		return "unknown", "failed", nil, e
+		return nil, e
 	}
-	vpn, b, ok := chooseProbeBinding(mapValues(byName), routes)
-	if vpn == "none" {
-		return vpn, "not-attempted", nil, nil
-	}
-	if !ok || b == nil {
-		return vpn, "failed", nil, nil
-	}
-	return vpn, "not-attempted", b, nil
+	return buildRoutePlan(mapValues(byName), routes), nil
 }
 
 func mapValues(m map[string]probeAdapter) []probeAdapter {
@@ -114,39 +110,138 @@ func mapValues(m map[string]probeAdapter) []probeAdapter {
 	}
 	return out
 }
-func platformProbeDialer(p *Prober) *net.Dialer {
-	return &net.Dialer{Control: func(network, address string, raw syscall.RawConn) error {
-		if err := p.control(network, address, raw); err != nil {
+
+func platformDialBound(ctx context.Context, p *Prober, network, target string, ip netip.Addr, isTCP bool) (net.Conn, attemptDiag, error) {
+	ip = ip.Unmap()
+	ifaceName := p.binding.nameFor(ip)
+	localIP := p.binding.localFor(ip)
+	if ifaceName == "" {
+		return dialPlain(ctx, p, network, target, ip, isTCP, bindFailed)
+	}
+	var sockoptFailed bool
+	ctrl := func(netw, address string, raw syscall.RawConn) error {
+		if err := p.control(netw, address, raw); err != nil {
 			return err
 		}
-		return bindLinuxSocket(p, raw)
-	}}
-}
-func platformListenUDP(p *Prober, _ bool) (net.PacketConn, error) {
-	var lc net.ListenConfig
-	lc.Control = func(_, _ string, raw syscall.RawConn) error { return bindLinuxSocket(p, raw) }
-	return lc.ListenPacket(context.Background(), "udp", ":0")
+		if !bindLinuxDevice(ifaceName, raw) {
+			sockoptFailed = true
+		}
+		return nil
+	}
+	diag := attemptDiag{remoteIP: ip, connectMS: -1}
+	d := &net.Dialer{Control: ctrl}
+	if localIP != nil {
+		d.LocalAddr = localAddrFor(network, localIP)
+	}
+	start := time.Now()
+	conn, err := d.DialContext(ctx, network, target)
+	if err != nil && localIP != nil && isLocalBindError(err) {
+		d.LocalAddr = nil
+		start = time.Now()
+		conn, err = d.DialContext(ctx, network, target)
+		diag.bindResult = bindFailed
+		if err == nil {
+			if isTCP {
+				diag.connectMS = time.Since(start).Milliseconds()
+			}
+			diag.localIP = addrIP(conn.LocalAddr())
+		}
+		return conn, diag, err
+	}
+	diag.boundLocalAddr = localIP != nil
+	if sockoptFailed {
+		diag.bindResult = bindFailed
+	} else {
+		diag.bindResult = bindAccepted
+	}
+	if err == nil {
+		if isTCP {
+			diag.connectMS = time.Since(start).Milliseconds()
+		}
+		diag.localIP = addrIP(conn.LocalAddr())
+	}
+	return conn, diag, err
 }
 
-func bindLinuxSocket(p *Prober, raw syscall.RawConn) error {
-	if p.binding == nil {
+func platformListenUDP(ctx context.Context, p *Prober, dst netip.Addr) (net.PacketConn, attemptDiag, error) {
+	dst = dst.Unmap()
+	network, anyAddr := "udp6", "[::]:0"
+	if dst.Is4() {
+		network, anyAddr = "udp4", "0.0.0.0:0"
+	}
+	diag := attemptDiag{bindResult: bindSkipped, remoteIP: dst, connectMS: -1}
+	if p.binding == nil || dst.IsLoopback() {
+		pc, err := net.ListenPacket(network, anyAddr)
+		if err == nil {
+			diag.localIP = addrIP(pc.LocalAddr())
+		}
+		return pc, diag, err
+	}
+	ifaceName := p.binding.nameFor(dst)
+	localIP := p.binding.localFor(dst)
+	if ifaceName == "" {
+		diag.bindResult = bindFailed
+		pc, err := net.ListenPacket(network, anyAddr)
+		if err == nil {
+			diag.localIP = addrIP(pc.LocalAddr())
+		}
+		return pc, diag, err
+	}
+	var sockoptFailed bool
+	var lc net.ListenConfig
+	lc.Control = func(_, _ string, raw syscall.RawConn) error {
+		if !bindLinuxDevice(ifaceName, raw) {
+			sockoptFailed = true
+		}
 		return nil
 	}
-	if p.binding.name == "" {
-		p.markBindFailed()
-		return nil
+	if localIP != nil {
+		pc, err := lc.ListenPacket(ctx, network, net.JoinHostPort(localIP.String(), "0"))
+		if err == nil {
+			diag.boundLocalAddr = true
+			if sockoptFailed {
+				diag.bindResult = bindFailed
+			} else {
+				diag.bindResult = bindAccepted
+			}
+			diag.localIP = addrIP(pc.LocalAddr())
+			return pc, diag, nil
+		}
+		diag.bindResult = bindFailed
+		pc, err = lc.ListenPacket(ctx, network, anyAddr)
+		if err != nil {
+			pc, err = net.ListenPacket(network, anyAddr)
+		}
+		if err == nil {
+			diag.localIP = addrIP(pc.LocalAddr())
+		}
+		return pc, diag, err
 	}
+	pc, err := lc.ListenPacket(ctx, network, anyAddr)
+	if err != nil {
+		diag.bindResult = bindFailed
+		pc, err = net.ListenPacket(network, anyAddr)
+	} else if sockoptFailed {
+		diag.bindResult = bindFailed
+	} else {
+		diag.bindResult = bindAccepted
+	}
+	if err == nil {
+		diag.localIP = addrIP(pc.LocalAddr())
+	}
+	return pc, diag, err
+}
+
+func bindLinuxDevice(name string, raw syscall.RawConn) bool {
 	var setErr error
 	if err := raw.Control(func(fd uintptr) {
-		setErr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, p.binding.name)
+		setErr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, name)
 	}); err != nil {
-		p.markBindFailed()
-		return nil
+		return false
 	}
-	if setErr != nil {
-		p.markBindFailed()
-	} else {
-		p.markBindDirect()
-	} // fall back to the normal route; never stop a check
-	return nil
+	return setErr == nil
+}
+
+func platformBestRouteClass(*routePlan, netip.Addr, netip.Addr, bool) routeClass {
+	return routeUnknown
 }

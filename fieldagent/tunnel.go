@@ -74,6 +74,24 @@ func (n Node) outbound() map[string]any {
 	return ob
 }
 
+func applyTunnelBind(outboundConfig map[string]any, server netip.Addr, ifaceName string, bindIP net.IP) {
+	if ifaceName != "" {
+		// sing-box applies this only to the probe outbound; control traffic uses
+		// the agent's independent HTTP client and keeps the normal route.
+		outboundConfig["bind_interface"] = ifaceName
+	}
+	if bindIP != nil {
+		server = server.Unmap()
+		if server.Is4() {
+			if ip4 := bindIP.To4(); ip4 != nil {
+				outboundConfig["inet4_bind_address"] = ip4.String()
+			}
+		} else if server.Is6() && bindIP.To4() == nil {
+			outboundConfig["inet6_bind_address"] = bindIP.String()
+		}
+	}
+}
+
 // tunnelDest is the address the node is asked to connect to: the check's addr,
 // or else the URL's host. It must be an IP literal. A name would be resolved by
 // the node, where the agent cannot see whether it leads to an internal address.
@@ -95,37 +113,55 @@ func (c Check) tunnelDest() (netip.AddrPort, error) {
 
 // tunnel downloads c.URL through an in-process outbound. It opens no local
 // listener and changes no system setting.
-// A failed bound attempt is never repeated over the normal route: through the
-// VPN it would succeed and hide the very blocking being measured.
-func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
-	err := p.tunnelAttempt(ctx, c, r, p.binding != nil)
-	if err == nil && p.binding != nil {
-		p.markBindDirect()
-	}
-	return err
-}
-
-func (p *Prober) tunnelAttempt(ctx context.Context, c Check, r *Result, bind bool) error {
+// A failed bound attempt is never repeated over the normal route for network
+// errors: through the VPN it would succeed and hide the blocking being
+// measured. Only local bind failures fall back safely.
+func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) (attemptDiag, error) {
+	diag := attemptDiag{bindResult: bindSkipped, connectMS: -1}
 	if c.Node == nil {
-		return errors.New("no node")
+		return diag, errors.New("no node")
 	}
 	if err := c.Node.validate(); err != nil {
-		return err
+		return diag, err
 	}
-	server := netip.MustParseAddr(c.Node.Server)
+	server := netip.MustParseAddr(c.Node.Server).Unmap()
 	dest, err := c.tunnelDest()
 	if err != nil || dest.Addr().Zone() != "" {
-		return errBlocked
+		return diag, errBlocked
 	}
 	if !p.AllowPrivate && (!publicAddr(server) || !publicAddr(dest.Addr())) {
-		return errBlocked
+		return diag, errBlocked
 	}
+	diag.remoteIP = server
+	if p.binding == nil || server.IsLoopback() {
+		return diag, p.tunnelAttempt(ctx, c, r, server, dest, "", nil)
+	}
+	ifaceName := p.binding.nameFor(server)
+	bindIP := p.binding.localFor(server)
+	if ifaceName == "" && bindIP == nil {
+		diag.bindResult = bindFailed
+		return diag, p.tunnelAttempt(ctx, c, r, server, dest, "", nil)
+	}
+	diag.boundLocalAddr = bindIP != nil
+	err = p.tunnelAttempt(ctx, c, r, server, dest, ifaceName, bindIP)
+	if err != nil && isLocalBindError(err) {
+		diag.bindResult = bindFailed
+		diag.boundLocalAddr = false
+		if bindIP != nil && ifaceName != "" {
+			err = p.tunnelAttempt(ctx, c, r, server, dest, ifaceName, nil)
+		}
+		if err != nil && isLocalBindError(err) {
+			err = p.tunnelAttempt(ctx, c, r, server, dest, "", nil)
+		}
+		return diag, err
+	}
+	diag.bindResult = bindAccepted
+	return diag, err
+}
+
+func (p *Prober) tunnelAttempt(ctx context.Context, c Check, r *Result, server netip.Addr, dest netip.AddrPort, ifaceName string, bindIP net.IP) error {
 	outboundConfig := c.Node.outbound()
-	if bind && p.binding != nil && p.binding.name != "" {
-		// sing-box applies this only to the probe outbound; control traffic uses
-		// the agent's independent HTTP client and keeps the normal route.
-		outboundConfig["bind_interface"] = p.binding.name
-	}
+	applyTunnelBind(outboundConfig, server, ifaceName, bindIP)
 	raw, err := json.Marshal(map[string]any{
 		"log":       map[string]any{"disabled": true},
 		"outbounds": []any{outboundConfig},
