@@ -258,13 +258,13 @@ func TestDetermineProbePath(t *testing.T) {
 			want: probePathPhysical,
 		},
 		{
-			name: "unbound kernel-selected physical ip under tun yields physical",
+			name: "unbound kernel-selected physical ip under tun is unknown",
 			obs: pathObservation{
 				vpn: "tun", routePlan: routePlanBindingReady, bindResult: bindAccepted,
 				boundLocalAddr: false, localAddrClass: addrPhysical, bestRouteClass: routeUnknown,
 				tcpConnectMS: 42, udpRefMS: 45, udpSameIP: true,
 			},
-			want: probePathPhysical,
+			want: probePathUnknown,
 		},
 		{
 			name: "no tun with physical local ip yields physical",

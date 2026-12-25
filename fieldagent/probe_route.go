@@ -430,9 +430,6 @@ func determineProbePath(obs pathObservation) string {
 		if obs.bestRouteClass == routePhysical {
 			return probePathPhysical
 		}
-		if !obs.boundLocalAddr && obs.vpn == "tun" {
-			return probePathPhysical
-		}
 	}
 	return probePathUnknown
 }
