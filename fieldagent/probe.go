@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/netip"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/sagernet/quic-go"
@@ -54,9 +53,27 @@ type Prober struct {
 	// AllowPrivate permits loopback and private destinations. Tests only: the
 	// agent must not be usable to scan a tester's home network.
 	AllowPrivate bool
+	VPN          string
+	Bypass       string
+	binding      *probeBinding
 
-	mu     sync.Mutex
-	budget int64
+	mu       sync.Mutex
+	statusMu sync.Mutex
+	budget   int64
+}
+
+func (p *Prober) markBindFailed() {
+	p.statusMu.Lock()
+	p.Bypass = "failed"
+	p.statusMu.Unlock()
+}
+
+func (p *Prober) markBindDirect() {
+	p.statusMu.Lock()
+	if p.Bypass != "failed" {
+		p.Bypass = "direct"
+	}
+	p.statusMu.Unlock()
 }
 
 func publicAddr(ip netip.Addr) bool {
@@ -72,15 +89,7 @@ func publicAddr(ip netip.Addr) bool {
 	return true
 }
 
-func (p *Prober) control(_, address string, _ syscall.RawConn) error {
-	ap, err := netip.ParseAddrPort(address)
-	if err != nil || (!p.AllowPrivate && !publicAddr(ap.Addr())) {
-		return errBlocked
-	}
-	return nil
-}
-
-func (p *Prober) dialer() *net.Dialer { return &net.Dialer{Control: p.control} }
+func (p *Prober) dialer() *net.Dialer { return platformProbeDialer(p) }
 
 // reserve takes up to n bytes from the run budget.
 func (p *Prober) reserve(n int64) int64 {
@@ -101,6 +110,7 @@ func (p *Prober) refund(n int64) {
 // downloaded bytes, and returns the results in manifest order and the bytes
 // used.
 func (p *Prober) Run(ctx context.Context, checks []Check, budget int64) ([]Result, int64) {
+	p.VPN, p.Bypass, p.binding = safeProbeRoutePlan()
 	budget = max(min(budget, MaxRunBytes), 0)
 	p.budget = budget
 	ctx, cancel := context.WithTimeout(ctx, MaxRunDuration)
@@ -169,6 +179,10 @@ func (p *Prober) one(ctx context.Context, c Check) (r Result) {
 		r.Attempts++
 		if err != nil {
 			r.Error, r.detail = classify(err), err.Error()
+			if errors.Is(err, errBindFailure) {
+				r.Error = "probe_bind_failed"
+				p.markBindFailed()
+			}
 			continue
 		}
 		r.Successes++
@@ -265,7 +279,7 @@ func (p *Prober) quic(ctx context.Context, c Check, r *Result) error {
 	if !ok {
 		return errors.New("no udp address")
 	}
-	pc, err := net.ListenUDP("udp", nil)
+	pc, err := platformListenUDP(p, raddr.IP.To4() != nil)
 	if err != nil {
 		return err
 	}

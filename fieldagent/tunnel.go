@@ -95,7 +95,17 @@ func (c Check) tunnelDest() (netip.AddrPort, error) {
 
 // tunnel downloads c.URL through an in-process outbound. It opens no local
 // listener and changes no system setting.
+// A failed bound attempt is never repeated over the normal route: through the
+// VPN it would succeed and hide the very blocking being measured.
 func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
+	err := p.tunnelAttempt(ctx, c, r, p.binding != nil)
+	if err == nil && p.binding != nil {
+		p.markBindDirect()
+	}
+	return err
+}
+
+func (p *Prober) tunnelAttempt(ctx context.Context, c Check, r *Result, bind bool) error {
 	if c.Node == nil {
 		return errors.New("no node")
 	}
@@ -110,9 +120,15 @@ func (p *Prober) tunnel(ctx context.Context, c Check, r *Result) error {
 	if !p.AllowPrivate && (!publicAddr(server) || !publicAddr(dest.Addr())) {
 		return errBlocked
 	}
+	outboundConfig := c.Node.outbound()
+	if bind && p.binding != nil && p.binding.name != "" {
+		// sing-box applies this only to the probe outbound; control traffic uses
+		// the agent's independent HTTP client and keeps the normal route.
+		outboundConfig["bind_interface"] = p.binding.name
+	}
 	raw, err := json.Marshal(map[string]any{
 		"log":       map[string]any{"disabled": true},
-		"outbounds": []any{c.Node.outbound()},
+		"outbounds": []any{outboundConfig},
 	})
 	if err != nil {
 		return err

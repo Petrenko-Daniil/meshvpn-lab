@@ -39,8 +39,19 @@ TUN device, system proxy, route, DNS or firewall change. Only the requests of a
   installation (steps and errors, never the tester token), and that temporary
   uninstall copy.
 * Reports contain build, platform, sequence, time, update events and check
-  results with a fixed set of error classes. The tester is identified by the
-  token only. The collector does not store client addresses.
+  results with a fixed set of error classes, plus whether an active TUN was
+  detected (`tun`, `none`, or `unknown`) and whether probe bypass was direct,
+  failed, or not attempted. No adapter names, local addresses, or process names
+  are reported. The tester is identified by the token only. The collector does
+  not store client addresses.
+* If a TUN is carrying default traffic, network checks try to bind to the
+  physical default-gateway interface. This makes the checks describe the
+  tester's ISP connection; the ISP can see those probe connections. This
+  applies to `tcp`, `tls`, `udp`, `quic`, `https`, and the node connection for
+  `tunnel` checks. Binding is best effort and uses no administrator rights.
+  If the physical route cannot be selected or binding fails, checks continue
+  on the normal route and the report marks bypass as failed. Manifests, reports,
+  and updates always use the normal route.
 
 ## Updates
 

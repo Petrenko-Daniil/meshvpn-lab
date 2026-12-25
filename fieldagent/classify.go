@@ -21,6 +21,8 @@ func classify(err error) string {
 	var ne net.Error
 	msg := err.Error()
 	switch {
+	case errors.Is(err, errBindFailure):
+		return "probe_bind_failed"
 	case errors.Is(err, errBlocked):
 		return "blocked_destination"
 	case errors.Is(err, errBudget):

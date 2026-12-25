@@ -40,7 +40,9 @@ type Report struct {
 	Seq      uint64   `json:"seq"`
 	Time     int64    `json:"time"`
 	Events   []string `json:"events,omitempty"`
-	Elevated bool     `json:"elevated,omitempty"` // extended install mode
+	Elevated bool     `json:"elevated,omitempty"`     // extended install mode
+	VPN      string   `json:"vpn,omitempty"`          // tun, none, or unknown
+	Bypass   string   `json:"probe_bypass,omitempty"` // direct, failed, or not-attempted
 	Results  []Result `json:"results"`
 }
 
@@ -322,7 +324,8 @@ func (a *Agent) check(ctx context.Context, m Manifest, s *state, fresh bool) {
 		return
 	}
 	a.log("running %d checks of manifest %d", len(m.Checks), m.Seq)
-	res, used := (&Prober{AllowPrivate: a.AllowPrivate}).Run(ctx, m.Checks, budget)
+	p := &Prober{AllowPrivate: a.AllowPrivate}
+	res, used := p.Run(ctx, m.Checks, budget)
 	s.DayBytes = before + used
 	for i, r := range res {
 		c := m.Checks[i]
@@ -336,7 +339,7 @@ func (a *Agent) check(ctx context.Context, m Manifest, s *state, fresh bool) {
 		a.log("check %s %s %s sni=%q ok=%d/%d ms=%d bytes=%d %s", r.ID, r.Type, target, c.SNI, r.Successes, r.Attempts, r.MS, r.Bytes, r.detail)
 	}
 	body, err := json.Marshal(Report{
-		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Elevated: a.Guard != nil, Results: res,
+		V: 1, Build: a.Build, Platform: a.Platform, Seq: m.Seq, Time: now.Unix(), Events: s.Events, Elevated: a.Guard != nil, VPN: p.VPN, Bypass: p.Bypass, Results: res,
 	})
 	if err == nil {
 		err = spool(a.Dir, now, body)
