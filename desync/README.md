@@ -23,8 +23,8 @@ variants (Spike 2).
 From the umbrella repository root (or inside this worktree with `GOWORK`):
 
 ```sh
-go test -v -count=1 ./lab/desync -run '^TestSpike1FwmarkAndNFQueue$'
-go test -v -count=1 ./lab/desync -run '^TestSpike2NativeDesyncMatrix$'
+go test -tags desync -v -count=1 ./lab/desync -run '^TestSpike1FwmarkAndNFQueue$'
+go test -tags desync -v -count=1 ./lab/desync -run '^TestSpike2NativeDesyncMatrix$'
 ```
 
 ## What is tested

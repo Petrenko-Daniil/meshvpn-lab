@@ -1,4 +1,4 @@
-//go:build linux && !android
+//go:build linux && !android && desync
 
 // Package desync holds rootless network-namespace lab spikes for anti-DPI
 // mark/NFQUEUE interaction (Spike 1) and engine-native TLS desync techniques
