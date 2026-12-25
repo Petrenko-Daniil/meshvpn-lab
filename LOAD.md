@@ -231,3 +231,133 @@ Ranked by severity and measured impact:
   - `core/sync/store.go:177-190` (`MemStore` retains raw bytes in both `opSet` (`oplog.Set.ops`) and `ops` (`opEntry.copies`), plus decoded `*oplog.Op` structs: `+6.4 MiB`).
   - `core/oplog/replay.go:25-36` & `core/oplog/log.go:296-305` (`Replay` retains `acc` + `State.Entities` + `State.Winners`, where each `FieldWinner` holds full `Fields` map copies: `+8.4 MiB`).
 - **Projection:** At 1,000 devices, `~18 MiB` live heap is modest and completely safe; at 50,000 devices with AWG leases (~150k ops), linear scaling projects **~900 MiB** live heap (with ~1.8 GiB GC headroom at `GOGC=100`).
+
+
+---
+
+## MESH-25 Verification Run: 1,000 Users / 2,000 Devices + Invalid-Token Flood
+
+Verification run on updated server/core code (`server@3d9ede3`, `core@46cd754`,
+`client@91fb8b0`) with env-configurable user/device counts in
+`load/authority_1k_test.go` (default remains `1000` users / `1000` devices when
+`MESHVPN_LOAD_USERS` and `MESHVPN_LOAD_DEVICES` are unset; verified passing in
+`25.9s`).
+
+- **Configuration:** `MESHVPN_LOAD_USERS=1000 MESHVPN_LOAD_DEVICES=2000` (1,000
+  active users, 2,000 devices = 2 slots/user, 4 entry/exit nodes, 2,000 AWG
+  leases on node 0, unmodified `csync.DefaultRateLimits()` for all rate-limit
+  and flood scenarios).
+- **Runtime:** Go `1.27.5` (`linux/amd64`), `GOMAXPROCS=4`, `-p 2`, `nice -n 19`,
+  loopback TLS 1.3 only (`127.0.0.0/8` for NAT and distinct `/24` non-NAT client
+  IPs; no external servers, no VPN/nft/ip/systemctl).
+
+### Reproduction
+
+```sh
+export HOME=/home/abobus GOPATH=/home/abobus/go GOMODCACHE=/home/abobus/go/pkg/mod GOCACHE=/home/abobus/.cache/go-build
+cd lab
+MESHVPN_LOAD_USERS=1000 MESHVPN_LOAD_DEVICES=2000 \
+  flock /tmp/meshvpn-build.lock nice -n 19 env GOMAXPROCS=4 \
+  go test -p 2 -tags loadtest -v -run TestAuthority1kLoad ./load
+```
+
+### MESH-25 Acceptance Criteria Verdict
+
+| Criterion | Measured Evidence | Verdict |
+|---|---|---|
+| Scale: `>= 1,000` users and `>= 2,000` devices | `1,000` users, `2,000` devices (`slot 0` and `slot 1` per user), 4 nodes with `2,000` AWG leases (`5,009` store ops) | **PASS** |
+| Zero bundle delivery errors under load + invalid-token flood (NAT + non-NAT) | Baseline: `2,000/2,000` HTTP 200 (`0` 429, `0` err); Under flood: `2,000/2,000` HTTP 200 (`0` 429, `0` err); Recovery: `2,000/2,000` HTTP 200 (`0` 429, `0` err); all verified via `bundle.Verify` | **PASS** |
+| Zero subscription delivery errors under load + invalid-token flood (NAT + non-NAT) | Baseline: `2,000/2,000` HTTP 200 (`0` 429, `0` err); Under flood: `2,000/2,000` HTTP 200 (`0` 429, `0` err); Recovery: `2,000/2,000` HTTP 200 (`0` 429, `0` err) | **PASS** |
+| Invalid-token flood rejected & rate-limited (NAT + multi-subnet non-NAT) | `10,007` invalid requests over `1.562 s` (`6,407.5 req/s`) across NAT (`127.0.0.1`) + 32 non-NAT `/24` subnets: `1,980`×401, `165`×404, `5,254` NAT 429, `2,608` non-NAT 429, `0`×200, `0`×5xx, `0` netErr, `0` `PopStore` pending | **PASS** |
+| No CPU / latency degradation during or after flood | Wall: `1.369 s` baseline -> `1.433 s` under flood (`1.05x`) -> `1.309 s` recovery (`0.96x`); Process CPU (`user+sys`): `5.336 s` -> `5.563 s` (`1.04x`) -> `5.102 s` (`0.96x`); Bundle p50/p99: `9.94 / 27.22 ms` -> `10.28 / 28.75 ms` -> `9.49 / 26.17 ms`; Sub p50/p99: `5.01 / 19.85 ms` -> `5.24 / 19.32 ms` -> `5.09 / 18.36 ms` | **PASS** |
+| No RAM degradation or goroutine/store leak | Post-GC `HeapAlloc`: `38.2 MiB` post-baseline -> `38.5 MiB` post-flood (`+0.3 MiB` / `+0.8%`) -> `38.5 MiB` post-recovery -> `35.8 MiB` post-close; Pre-GC peak during flood: `74.7 MiB`; Goroutines: `3` start -> `3` post-close; `PopStore` leaked: `0` | **PASS** |
+| Realistic NAT rate-limit scenarios (`DefaultRateLimits`) | All 7 scenarios (5A–5G) passed: `2,000/2,000` NAT burst, `30/30` honest behind noisy neighbor, CGNAT `/24` subnet limiting + honest exemption, `2,000/2,000` sub burst after flood, mTLS node sync HTTP 200 behind NAT, per-device `Burst=5` with neighbor isolation, admin `SubmitOp` `Burst=20` despite unknown-cert flood | **PASS** |
+| Realistic non-NAT rate-limit scenarios (`DefaultRateLimits`) | All 4 scenarios (6A–6D) passed: `2,000/2,000` bundles + `2,000/2,000` subs across 64 distinct `/24` subnets, cross-`/24` failed-auth isolation, `3,840`-req 32-subnet distributed flood strictly limited (`0` `PopStore` growth), per-device `Burst=5` enforced across 10-subnet IP roaming | **PASS** |
+
+**Overall MESH-25 result: PASS** (`TestAuthority1kLoad`: 7/7 subtests PASS in `47.79s`).
+
+---
+
+### Concurrent Invalid-Token Flood (1,000 Users / 2,000 Devices, 4 Nodes + AWG, `DefaultRateLimits`)
+
+Honest traffic splits evenly between shared NAT (`127.0.0.1`, same source IP as
+NAT flood workers) and 16 distinct non-NAT `/24` subnets (`127.10.0.1`..`127.10.15.1`),
+delivering 2,000 verified PoP bundles (`c=16`) and 2,000 sing-box subscriptions
+(`c=16`) concurrently in each phase. Flood phase adds 8 concurrent attacker
+workers (4 NAT on `127.0.0.1` + 4 rotating across 32 non-NAT `/24` subnets
+`127.11.0.1`..`127.11.31.1`) mixing unique 32-char random bogus tokens and
+malformed short tokens across `/v1/bundle/challenge`, `/v1/bundle`, and `/v1/sub`.
+
+| Phase | Wall | CPU (`user` / `sys` / `total` / `GC`) | Bundle (200 / 429 / err) | Bundle p50 / p95 / p99 / max | Sub (200 / 429 / err) | Sub p50 / p95 / p99 / max |
+|---|---:|---|---:|---|---:|---|
+| Baseline (no flood) | 1.369 s | 5.152 s / 184 ms / 5.336 s / 309 ms | 2,000 / 0 / 0 | 9.94 / 21.35 / 27.22 / 38.22 ms | 2,000 / 0 / 0 | 5.01 / 14.07 / 19.85 / 36.40 ms |
+| Under invalid-token flood (`6,407.5 bad req/s`) | 1.433 s (`1.05x`) | 5.326 s / 237 ms / 5.563 s (`1.04x`) / 342 ms | 2,000 / 0 / 0 | 10.28 / 22.32 / 28.75 / 34.97 ms | 2,000 / 0 / 0 | 5.24 / 14.83 / 19.32 / 24.88 ms |
+| Post-flood recovery | 1.309 s (`0.96x`) | 4.959 s / 143 ms / 5.102 s (`0.96x`) / 297 ms | 2,000 / 0 / 0 | 9.49 / 20.84 / 26.17 / 39.44 ms | 2,000 / 0 / 0 | 5.09 / 14.22 / 18.36 / 26.71 ms |
+
+- **Attacker breakdown (`10,007` reqs in `1.562 s`):** `1,980` HTTP 401 (`33` subnets × `30` burst × 2 bundle endpoints), `165` HTTP 404 (`33` subnets × `5` burst on `/v1/sub`), `5,254` NAT HTTP 429, `2,608` non-NAT HTTP 429, `0` HTTP 200, `0` 5xx, `0` network errors, `0` pending `PopStore` entries.
+- **Memory & goroutines across flood lifecycle:** `1.1 MiB` (pre-setup, 3 goroutines) -> `31.1 MiB` (pre-baseline, 8 goroutines) -> `38.2 MiB` (post-baseline post-GC, 221 goroutines) -> `74.7 MiB` (under-flood pre-GC peak, 438 goroutines) -> `38.5 MiB` (post-flood post-GC after closing attacker conns, 224 goroutines) -> `38.5 MiB` (post-recovery post-GC, 227 goroutines) -> `35.8 MiB` (after client/server close, **3 goroutines**).
+
+---
+
+### Rate-Limit Scenarios: NAT and Non-NAT (1,000 Users / 2,000 Devices, `DefaultRateLimits`)
+
+| Scenario | Scope | Observed Result | Verdict |
+|---|---|---|---|
+| **NAT-5A:** Simultaneous burst behind 1 NAT IP (`127.0.0.1`) | 2,000 distinct devices, PoP + `bundle.Verify` (`c=32`) | `2,000/2,000` HTTP 200, `0` 429, `0` err (`1.079 s`) | **PASS** |
+| **NAT-5B:** Noisy unauth neighbor on same NAT IP (`127.0.0.1`) | 40-req burst on challenge+bundle + 3 bad req/s over 30 sim sec | Burst: `30`×401 + `10`×429 each; Sustained: `60`×401 + `30`×429; Honest: `30/30` HTTP 200 (`0` 429, `0` err, `PopStore=0`) | **PASS** |
+| **NAT-5C:** CGNAT `/24` distributed invalid flood (`127.0.10.1..40`) | 40 distinct IPs in `127.0.10.0/24` + honest client on `127.0.10.50` | Probes: `30`×401 + `10`×429; Honest inside same `/24`: verified bundle HTTP 200 + sing-box sub HTTP 200 (`2,370 B`) | **PASS** |
+| **NAT-5D:** Subscription burst after invalid-token flood (`127.0.0.1`) | 20 bad probes then 2,000 distinct devices (`c=32`) | Bad flood: `5`×404 + `15`×429; Honest: `2,000/2,000` HTTP 200 (`0` 429, `0` err) | **PASS** |
+| **NAT-5E:** mTLS node `GetBundle` behind same NAT IP (`127.0.0.1`) | After 40 bad probes (`10`×429) + 35 device fetches | Node `GetBundle`: **HTTP 200** (`0` Retry-After) | **PASS** |
+| **NAT-5F:** Per-device limit & neighbor isolation behind NAT | `dev0` sends 10 challenge + 10 sub; `dev1` fetches both | `dev0`: `5`×200 + `5`×429 on both; `dev1`: HTTP 200 on both | **PASS** |
+| **NAT-5G:** Admin `SubmitOp` after unknown-cert flood (`127.0.0.1`) | 40 unknown certs then 50 real admin ops | Unknown certs: `30`×401 + `10`×429; Admin: `20`×200 + `30`×429 (`Burst=20`) | **PASS** |
+| **NonNAT-6A:** Distinct-`/24` honest wave (`127.1.0..63.1`) | 64 `/24` subnets, 2,000 bundles + 2,000 subs (`c=32` each) | Bundles: `2,000/2,000` HTTP 200 (`0` 429/err); Subs: `2,000/2,000` HTTP 200 (`0` 429/err) in `1.215 s` | **PASS** |
+| **NonNAT-6B:** Cross-`/24` failed-auth isolation | Attacker exhausts `127.2.0.1`; probe from `127.2.1.1` | Attacker 429s: chal `10`, bundle `10`, sub `5`; Unrelated `/24`: `401` / `401` / `404` (no cross-contamination) | **PASS** |
+| **NonNAT-6C:** 32-subnet distributed invalid flood (`127.3.0..31.1`) | `3,840` invalid reqs across 32 `/24`s (valid-len + malformed) | `247 ms`: chal `960`×401/`320`×429, bundle `960`×401/`320`×429, sub `160`×404/`1,120`×429, `0` other, `PopStore=0` | **PASS** |
+| **NonNAT-6D:** Per-device limit across 10-subnet IP roaming | `dev0` rotates `127.4.0..9.1` (10 challenge + 10 sub) | `5`×200 + `5`×429 on both endpoints (roaming cannot bypass `Burst=5`) | **PASS** |
+
+---
+
+### Full 1,000-User / 2,000-Device Subsystem Measurements
+
+#### Enrollment
+
+| Scenario | Scope | Wall | Throughput | p50 | p95 | p99 | max |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Admin `POST /v1/ops` (`MemStore`, high limits) | 3,000 ops (1k users + 2k devs) | 3.997 s | 750.5 ops/s | 1.30 ms | 2.41 ms | 2.85 ms | 4.20 ms |
+| Admin `POST /v1/ops` first 200 vs last 200 (`MemStore`) | 200 ops each | — | — | 330 µs / 2.17 ms | 660 µs / 3.00 ms | 765 µs / 3.76 ms | 3.42 / 4.20 ms |
+| Admin `POST /v1/ops` (`storage.SQLite` WAL, `tmpfs`) | 200 ops (100 devs) | 104 ms | 1,920.3 ops/s | 442 µs | 637 µs | 690 µs | 1.67 ms |
+| Client PoP enrollment, fresh TLS 1.3 (`DataDir=""`, `c=16`) | 2,000 devices | 1.542 s | 1,297.4 dev/s | 11.89 ms | 19.06 ms | 24.73 ms | 46.28 ms |
+| Client PoP enrollment, pooled TLS + `DataDir` (`persistFirstSeq`, `c=16`, `tmpfs`) | 2,000 devices (`first_seq.json` = 132,243 B) | 705 ms | 2,838.0 dev/s | 5.26 ms | 9.52 ms | 13.08 ms | 24.33 ms |
+| Full `enroll.Manager.Enroll` interleaved with writes | 50 devices (on 1k/2k store) | 1.102 s | 45.4 dev/s | 21.52 ms | 23.41 ms | 24.13 ms | 24.13 ms |
+
+#### Bundle Size and Build Time (1,000 Users / 2,000 Devices)
+
+| Metric | `1node-noAWG` (3,005 ops) | `4nodes-noAWG` (3,008 ops) | `4nodes-withAWG` (5,009 ops) |
+|---|---:|---:|---:|
+| Device `GetBundleResponse` / `NetworkBundle` | 1,766 / 1,685 B | 3,471 / 3,390 B | 4,216 / 4,135 B |
+| Node `GetBundleResponse` / `NodeSlots` (2,000 slots) | 76,693 / 74,007 B (37.0 B/slot) | 78,523 / 74,007 B (37.0 B/slot) | 101,363 / 96,007 B (48.0 B/slot) |
+| Cold `OplogStateSnapshot` / incremental (+1 op) | 148.09 ms / 257 µs | 149.77 ms / 413 µs | 251.86 ms / 414 µs |
+| `OpsDigest` / `StateDigest` | 2.40 ms / 3.54 ms | 2.33 ms / 3.36 ms | 3.59 ms / 6.28 ms |
+| `compile.FromOplog` / `NewBundleCompiler` | 3.66 ms / 848 µs | 3.78 ms / 820 µs | 7.61 ms / 736 µs |
+| Warm `BundleCompiler.Compile` (p50 / p95) | 10 µs / 21 µs | 33 µs / 54 µs | **50 µs / 134 µs** |
+| `DefaultCompiler.CompileBundle` device (p50 / p95) | 341 µs / 456 µs | 457 µs / 571 µs | 417 µs / 581 µs |
+| Cold HTTP node `GetBundle` / warm p50 | 11.40 ms / 5.75 ms | 11.71 ms / 5.54 ms | **18.97 ms / 8.54 ms** |
+
+#### Bundle & Subscription Fetch Concurrency (2,000 Requests, Pooled TLS, High Rate Limits)
+
+| Workload | Concurrency | Wall (2,000 reqs) | Throughput | Total p50 / p99 / max |
+|---|---:|---:|---:|---:|
+| PoP `BundleOK` + `bundle.Verify` (`4nodes-noAWG`) | `c=1` / `c=4` / `c=16` / `c=64` | 4.75 s / 1.01 s / 998 ms / 1.04 s | 420.8 / 1,983.0 / 2,005.0 / 1,924.2 req/s | 1.03/1.45 ms (`c=1`), 6.29/16.12 ms (`c=16`), 30.28/70.86 ms (`c=64`) |
+| PoP `BundleOK` + `bundle.Verify` (`4nodes-withAWG`) | `c=1` / `c=4` / `c=16` | 5.12 s / 1.10 s / 1.11 s | 390.5 / 1,817.0 / 1,810.0 req/s | 1.09/1.46 ms (`c=1`), 0.84/3.15 ms (`c=4`), 6.90/21.47 ms (`c=16`) |
+| PoP `BundleNotModified` | `c=1` / `c=4` / `c=16` / `c=64` | 1.29 s / 269 ms / 249 ms / 262 ms | 1,549.0 / 7,446.9 / 8,036.2 / 7,642.8 req/s | 420/592 µs (`c=1`), 1.71/4.58 ms (`c=16`), 7.49/20.98 ms (`c=64`) |
+| Subscription `GET /v1/sub?format=singbox` | `c=1` / `c=4` / `c=16` | 756 ms / 203 ms / 195 ms | 2,644.2 / 9,866.2 / 10,266.0 req/s | 358/674 µs (`c=1`), 308 µs/1.58 ms (`c=4`), 1.28/6.37 ms (`c=16`) |
+| Thundering herd after 1 `SubmitOp` (`c=64`) | `c=64` (64 reqs) | 49 ms | 1,306 req/s | p50 `38.04 ms`, p99/max `47.71 ms` |
+
+#### Memory (1,000 Users, 2,000 Devices, 4 Nodes + 2,000 AWG Leases)
+
+- Retained live heap (`HeapAlloc` post-GC): `12.7 MiB` (`MemStore`, 5,009 ops) -> `27.4 MiB` (`OplogStateSnapshot` + digests) -> `30.9 MiB` (`authoritySnapshot` + `BundleCompiler`) -> `31.7 MiB` (`nodeOpCache`) -> `35.4 MiB` (after 2,000 PoP fetches, `42.4 MiB` pre-GC peak) -> `36.3 MiB` (with 2,000 simultaneous pending `PopStore` challenges, `~460 B/chal`) -> **`35.0 MiB`** after purge + close (**`3` goroutines**, `2,000` challenges purged, `0` remaining; allocation churn `746.2 MiB` / `382.0 KiB` per fetch).
+
+#### Notable Observations vs Initial 1,000-Device Report
+
+- **Resolved critical & high bottlenecks:** NAT rate-limit outage is completely fixed (from 97% failure / 100% noisy-neighbor starvation to 0% failure under both NAT and non-NAT floods); AWG `BundleCompiler.Compile` p50 dropped `3.7x` (`183 µs` at 1k -> `50 µs` at 2k); cold node `GetBundle` with AWG dropped `4.6x` (`87.56 ms` at 1k -> `18.97 ms` at 2k); group-committed `persistFirstSeq` stayed flat across 2,000 concurrent enrollments (`first100` p50 `5.01 ms` vs `last100` p50 `5.02 ms`, `2,838 dev/s`).
+- **Remaining non-blocking observation:** Sequential admin `POST /v1/ops` (`MemStore`) showed linear latency growth with store size (`first200` p50 `330 µs` vs `last200` p50 `2.17 ms` over 3,000 ops, `750.5 ops/s`; vs flat `~305 µs` in the earlier baseline), likely due to per-write authority cache/index work on the admin write path. It does not affect steady-state bundle/subscription delivery or any MESH-25 criterion, but is worth tracking if high-rate bulk admin writes become a priority.
