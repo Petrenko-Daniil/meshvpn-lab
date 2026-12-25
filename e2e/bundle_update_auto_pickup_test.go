@@ -150,7 +150,7 @@ func TestBundleUpdateAutoPickup(t *testing.T) {
 			Seq:          opSeq,
 			PrevByAuthor: prevOp,
 			TrustHead:    head[:],
-			Time:         hlc.New(clk.Now()+int64(opSeq), 0).Uint64(),
+			Time:         hlc.New(clk.Now()+int64(opSeq), 0).Uint64(), //nolint:gosec // small test seq
 			Body: oplog.OpBody{
 				Entity: oplog.EntityRef{Type: entType, ID: entID},
 				Action: oplog.ActionPut,

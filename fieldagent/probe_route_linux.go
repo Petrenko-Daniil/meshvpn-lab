@@ -35,16 +35,15 @@ func probeRoutePlan() (string, string, *probeBinding, error) {
 		}
 		n := strings.ToLower(i.Name)
 		tun := strings.HasPrefix(n, "tun") || strings.HasPrefix(n, "tap") || strings.HasPrefix(n, "wg") || strings.HasPrefix(n, "tailscale") || strings.HasPrefix(n, "utun")
-		byName[i.Name] = probeAdapter{index: uint32(i.Index), up: i.Flags&net.FlagUp != 0, tun: tun, physical: !tun && i.Flags&net.FlagLoopback == 0, name: i.Name, local4: v4, local6: v6}
+		byName[i.Name] = probeAdapter{index: uint32(i.Index), up: i.Flags&net.FlagUp != 0, tun: tun, physical: !tun && i.Flags&net.FlagLoopback == 0, name: i.Name, local4: v4, local6: v6} //nolint:gosec // G115: OS interface index fits in uint32
 	}
 	f, err := os.Open("/proc/net/route")
 	if err != nil {
 		return "unknown", "failed", nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := bufio.NewScanner(f)
-	if s.Scan() {
-	}
+	_ = s.Scan() // skip header line
 	var routes []probeRoute
 	for s.Scan() {
 		fields := strings.Fields(s.Text())
@@ -73,7 +72,7 @@ func probeRoutePlan() (string, string, *probeBinding, error) {
 		return "unknown", "failed", nil, s.Err()
 	}
 	if f6, e := os.Open("/proc/net/ipv6_route"); e == nil {
-		defer f6.Close()
+		defer func() { _ = f6.Close() }()
 		s6 := bufio.NewScanner(f6)
 		for s6.Scan() {
 			fields := strings.Fields(s6.Text())
@@ -123,9 +122,9 @@ func platformProbeDialer(p *Prober) *net.Dialer {
 		return bindLinuxSocket(p, raw)
 	}}
 }
-func platformListenUDP(p *Prober, ipv4 bool) (net.PacketConn, error) {
+func platformListenUDP(p *Prober, _ bool) (net.PacketConn, error) {
 	var lc net.ListenConfig
-	lc.Control = func(network, address string, raw syscall.RawConn) error { return bindLinuxSocket(p, raw) }
+	lc.Control = func(_, _ string, raw syscall.RawConn) error { return bindLinuxSocket(p, raw) }
 	return lc.ListenPacket(context.Background(), "udp", ":0")
 }
 

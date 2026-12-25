@@ -51,7 +51,7 @@ func classifyAdapter(ifType uint32, hardware bool, description string) (tun, phy
 
 type probeAdapter struct {
 	index             uint32
-	metric4, metric6  uint32
+	metric4, metric6  uint32 //nolint:unused // used on Windows (probe_route_windows.go)
 	up, tun, physical bool
 	name              string
 	local4, local6    net.IP

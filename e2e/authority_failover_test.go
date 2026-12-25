@@ -260,7 +260,7 @@ func TestAuthorityFailoverNodeSyncGap(t *testing.T) {
 			Seq:          opSeq,
 			PrevByAuthor: prevOp,
 			TrustHead:    head[:],
-			Time:         hlc.New(clk.Now()+int64(opSeq), 0).Uint64(),
+			Time:         hlc.New(clk.Now()+int64(opSeq), 0).Uint64(), //nolint:gosec // small test seq
 			Body: oplog.OpBody{
 				Entity: oplog.EntityRef{Type: entType, ID: entID},
 				Action: oplog.ActionPut,
@@ -435,8 +435,8 @@ func TestAuthorityFailoverNodeSyncGap(t *testing.T) {
 	// 2. Kill two authorities, including auth1 (index 0, the one the node is
 	// currently synced through). Only auth3 survives. Change auth3's store so
 	// a fresh sync still compiles and applies.
-	auth1.srv.Close()
-	auth2.srv.Close()
+	_ = auth1.srv.Close()
+	_ = auth2.srv.Close()
 
 	addOp(st3, oplog.EntityUser, bytes.Repeat([]byte{0xc1}, 16), map[uint64]any{
 		oplog.UserStatus:  uint64(1),
@@ -459,9 +459,9 @@ func TestAuthorityFailoverNodeSyncGap(t *testing.T) {
 	// the node resyncs once an authority is reachable again.
 	st1Revived := cloneStoreUpTo(st3)
 	st2Revived := cloneStoreUpTo(st3)
-	auth1 = startAuth(auth1Addr, auth1ID, auth1Sign, st1Revived)
-	auth2 = startAuth(auth2Addr, auth2ID, auth2Sign, st2Revived)
-	auth3.srv.Close()
+	startAuth(auth1Addr, auth1ID, auth1Sign, st1Revived)
+	startAuth(auth2Addr, auth2ID, auth2Sign, st2Revived)
+	_ = auth3.srv.Close()
 
 	beforeRecover := eng.count()
 	if err := nd.SyncOnce(ctx); err != nil {

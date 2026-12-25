@@ -179,7 +179,7 @@ func TestAuthorityBackupRestoreDocEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected meshd backup output: %q", backupOut)
 	}
 	assertMode0600(t, archivePath)
-	signKeyRaw, err := os.ReadFile(filepath.Join(serverKeyDir, "sign.key"))
+	signKeyRaw, err := os.ReadFile(filepath.Join(serverKeyDir, "sign.key")) //nolint:gosec // G304: fixed filename in test temp dir
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestAuthorityBackupRestoreDocEndToEnd(t *testing.T) {
 	if !strings.Contains(restoreOut, "restored:") {
 		t.Fatalf("unexpected meshd restore output: %q", restoreOut)
 	}
-	restoredSignKeyRaw, err := os.ReadFile(filepath.Join(serverKeyDir, "sign.key"))
+	restoredSignKeyRaw, err := os.ReadFile(filepath.Join(serverKeyDir, "sign.key")) //nolint:gosec // G304: fixed filename in test temp dir
 	if err != nil {
 		t.Fatalf("restored sign.key missing: %v", err)
 	}
